@@ -36,11 +36,29 @@ Ce qui se passe :
   (les 7 tables, les comptes de connexion et les données de démonstration). Les données sont gardées dans le volume
   `db-data`. L'application s'y connecte avec un compte dédié `ecole` (droits limités à la base `ecole3`, pas root).
   La base est aussi accessible depuis la machine sur le port **3307** (pour ne pas gêner un MySQL local sur 3306).
-- **`app`** : le `Dockerfile` compile le code **dans Docker** (étape `build`), fabrique le WAR, puis le copie dans
+- **`app`** : le `Dockerfile` compile le code **dans Docker avec Maven** (étape `build`, `mvn package`), fabrique le WAR, puis le copie dans
   une image Tomcat 9 / Java 21 légère, exécutée par un utilisateur `tomcat` (pas root). L'application ne démarre
   qu'une fois MySQL prêt (`healthcheck`).
 - Les mots de passe et les ports se changent dans un fichier `.env` (modèle : `.env.example`, le fichier `.env`
   n'est pas versionné).
+
+## Maven
+
+Le projet est un **projet Maven** (`pom.xml`, packaging `war`) : dépendances déclarées (API Servlet en `provided`,
+pilote MySQL, JSTL, JUnit 5 en `test`), compilation Java 21, fabrication du WAR. Il garde l'arborescence d'Eclipse
+(`src/` pour le Java, `WebContent/` pour les pages), indiquée dans le `pom.xml` : il s'ouvre aussi bien dans Eclipse
+(*Import > Existing Maven Projects*, ou comme avant *Existing Projects*), IntelliJ ou VS Code.
+
+| Commande | Effet |
+|---|---|
+| `mvn package` | compile et fabrique `target/EcoleJEE.war` |
+| `mvn test -DskipTests=false -Ddb.name=ecole_test` | lance les 22 tests JUnit sur une base de test (ils modifient la base, d'où `skipTests` par défaut) |
+
+Sans Maven installé, la même chose avec Docker :
+
+```
+docker run --rm -v "$PWD":/app -w /app maven:3.9-eclipse-temurin-21 mvn -B package
+```
 
 ## Installation dans Eclipse (développement)
 
@@ -80,7 +98,8 @@ Il faut : **JDK 21**, **Tomcat 9** (`javax.servlet`), **MySQL** (3306, ou 8889 a
 lancer `docker compose up --build -d`. Le paramètre `restart: unless-stopped` relance tout après un redémarrage.
 
 **Option 2 : WAR sur un Tomcat 9 existant.**
-1. Fabriquer le WAR (sans Eclipse ni JDK) : `docker build --target war --output build .` → `build/EcoleJEE.war`.
+1. Fabriquer le WAR : `mvn package` → `target/EcoleJEE.war` ; sans rien installer d'autre que Docker :
+   `docker build --target war --output build .` → `build/EcoleJEE.war` (Maven dans Docker).
    Avec Eclipse : clic droit sur le projet > *Export > WAR file*.
 2. Créer la base sur le serveur MySQL : `mysql -u root -p < data/ecole3.sql` (tables, comptes et données).
 3. Définir les variables `DB_...` pour Tomcat (par exemple dans `bin/setenv.sh` :
@@ -340,8 +359,8 @@ La couche métier, le Swing et les tests ne connaissent que les interfaces. `DAO
 l'implémentation : passer à JPA, ou à des DAO factices pour tester le métier sans base, ne demande de modifier que cette
 classe (principe d'inversion des dépendances). Toute erreur SQL devient une `DAOException` (voir *Transactions* plus haut).
 
-**Tests JUnit 5** (`src/com/crea/jee/test`, 20 tests sur les DAO) : dans Eclipse, clic droit sur le dossier `test` >
-*Run As > JUnit Test*. Ils modifient la base : les lancer sur une base de test, par exemple avec `-Ddb.name=ecole_test`
+**Tests JUnit 5** (`src/com/crea/jee/test`, 22 tests sur les DAO) : `mvn test -DskipTests=false` (voir *Maven*), ou dans
+Eclipse, clic droit sur le dossier `test` > *Run As > JUnit Test*. Ils modifient la base : les lancer sur une base de test, par exemple avec `-Ddb.name=ecole_test`
 (créée avec `data/ecole3.sql` en remplaçant `ecole3` par `ecole_test`).
 
 ## Ajouter une fonctionnalité (exemple)
