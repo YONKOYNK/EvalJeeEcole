@@ -74,6 +74,32 @@ java -cp build/classes com.crea.jee.utils.MotDePasse monMotDePasse
 INSERT INTO utilisateur (login, motdepasse, role) VALUES ('nouveau', '<empreinte affichée>', 'UTILISATEUR');
 ```
 
+## Espace administrateur et droits
+
+| | Administrateur (`ADMIN`) | Utilisateur (`UTILISATEUR`) |
+|---|---|---|
+| Consulter élèves, chambres, livres, UV, inscriptions | oui | oui |
+| Ajouter, modifier, supprimer | oui | non (boutons masqués, serveur → erreur 403) |
+| Tableau de bord, gestion des comptes | oui (menu « Administration ») | non (erreur 403) |
+
+**Une seule règle, appliquée à deux endroits** (`metier/Droits.java`) : les actions dont le nom commence par
+`form`, `add`, `update`, `delete` ou `admin` sont réservées à l'administrateur.
+- **Serveur** : `ControleurPrincipal` vérifie la règle avant toute action. Une action interdite renvoie une erreur
+  **403**, même si l'adresse est tapée à la main ou le formulaire envoyé avec un outil.
+- **Vues** : les balises `app:lien` et `app:bouton` appellent la fonction EL `droits:autorise(...)`
+  (`WEB-INF/droits.tld`) et n'affichent pas les boutons interdits.
+- Les actions `add…`, `update…` et `delete…` n'acceptent que **POST**.
+
+**Tableau de bord** (`idaction=admintableaudebord`, `AdminMetier` + `StatistiquesDAO`) : nombre d'élèves
+(et sans chambre), taux d'occupation des chambres, loyers, taux d'emprunt des livres, UV et inscriptions,
+notes manquantes, moyenne générale, résultats par UV (inscrits, moyenne, min, max), 5 meilleurs élèves,
+livres empruntés depuis plus de 30 jours. Les chiffres sont calculés en SQL (`COUNT`, `SUM`, `AVG`, `GROUP BY`).
+
+**Gestion des comptes** (`idaction=admincomptes`) : créer un compte (mot de passe haché, 8 caractères minimum),
+changer le rôle, changer le mot de passe, supprimer. L'administrateur connecté ne peut ni changer son propre rôle
+ni supprimer son compte : il reste donc toujours au moins un administrateur. Un changement de rôle s'applique
+à la prochaine connexion du compte concerné.
+
 ## Fonctionnement : le paramètre `idaction`
 
 Chaque lien ou formulaire envoie `idaction` au contrôleur, qui choisit la classe métier et la page à afficher :
@@ -91,9 +117,11 @@ navigateur ◀── eleves.jsp (vue) ◀── forward ◀───────
 | Livres | `getallLivres`, `getlivresdispo`, `getlivresbyeleve`, `getlivrebycote`, `formaddlivre`, `addLivre`, `formupdatelivre`, `updateLivre`, `deleteLivre` |
 | UV | `getallUvs`, `getuvbycode`, `getuvsbynbh`, `formadduv`, `addUv`, `formupdateuv`, `updateUv`, `deleteUv` |
 | Inscriptions | `getallInscriptions`, `getinscriptionsbyeleve`, `getinscriptionsbyuv`, `formaddinscription`, `addInscription`, `formupdatenote`, `updateNote`, `deleteInscription` |
+| Administration | `admintableaudebord`, `admincomptes`, `addCompte`, `updateRoleCompte`, `updateMotDePasseCompte`, `deleteCompte` |
 
 Règles importantes :
-- Les actions `delete...` n'acceptent que **POST** (jamais un simple lien).
+- Les actions `add...`, `update...` et `delete...` n'acceptent que **POST** (jamais un simple lien).
+- Les actions `form...`, `add...`, `update...`, `delete...` et `admin...` sont réservées à l'administrateur (voir plus haut).
 - Les pages JSP sont dans `WEB-INF/vues` : on ne peut pas les ouvrir directement, seulement via le contrôleur.
 - Chaque requête ouvre sa propre connexion MySQL (`DBAction` utilise un `ThreadLocal`) et la ferme dans un `finally`.
 - Toutes les valeurs affichées passent par `<c:out>` (protection contre le XSS) ; toutes les requêtes SQL sont des `PreparedStatement`.
