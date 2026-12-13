@@ -13,52 +13,37 @@ import java.util.List;
  * La documentation des méthodes est dans l'interface.
  */
 public class ChambreDAOJdbc implements ChambreDAO {
+    // requête commune : les colonnes de la chambre + le nombre d'élèves qui l'occupent (sous-requête)
+    private static final String SELECT = "SELECT c.*, (SELECT COUNT(*) FROM eleve e WHERE e.no = c.no) AS nb_occupants FROM chambre c";
+
     // Connexion récupérée depuis DBAction (DBAction.DBConnexion() doit avoir été appelée avant)
     private Connection conn;
     public ChambreDAOJdbc() { this.conn = DBAction.getCon(); }
 
     @Override
     public void addChambre(Chambre c) {
-        try (PreparedStatement ps = conn.prepareStatement("INSERT INTO chambre (no, num, prix) VALUES (?, ?, ?)")) {
+        try (PreparedStatement ps = conn.prepareStatement("INSERT INTO chambre (no, prix, capacite) VALUES (?, ?, ?)")) {
             ps.setInt(1, c.getNo());
-            // Si aucun occupant, on insère explicitement NULL en base
-            if (c.getNum() != null) ps.setString(2, c.getNum()); else ps.setNull(2, Types.VARCHAR);
-            ps.setFloat(3, c.getPrix());
+            ps.setFloat(2, c.getPrix());
+            ps.setInt(3, c.getCapacite());
             ps.executeUpdate();
         } catch (SQLException ex) { throw new DAOException(ex); }
     }
 
     @Override
     public Chambre getChambreByNo(int no) {
-        try (PreparedStatement ps = conn.prepareStatement("SELECT * FROM chambre WHERE no = ?")) {
-            ps.setInt(1, no);
-            ResultSet rs = ps.executeQuery();
-            if (rs.next()) return extractChambre(rs);
-        } catch (SQLException ex) { throw new DAOException(ex); }
-        return null;
+        return premiere(lister(SELECT + " WHERE c.no = ?", no));
     }
 
     @Override
     public Chambre getChambreByOccupant(String num) {
-        try (PreparedStatement ps = conn.prepareStatement("SELECT * FROM chambre WHERE num = ?")) {
-            ps.setString(1, num);
-            ResultSet rs = ps.executeQuery();
-            if (rs.next()) return extractChambre(rs);
-        } catch (SQLException ex) { throw new DAOException(ex); }
-        return null;
+        return premiere(lister(SELECT + " WHERE c.no = (SELECT e.no FROM eleve e WHERE e.num = ?)", num));
     }
 
     @Override
     public void deleteChambre(int no) {
         try (PreparedStatement ps = conn.prepareStatement("DELETE FROM chambre WHERE no = ?")) {
             ps.setInt(1, no); ps.executeUpdate();
-        } catch (SQLException ex) { throw new DAOException(ex); }
-    }
-
-    @Override
-    public void updateOccupant(int no, String num) {
-        try (PreparedStatement ps = conn.prepareStatement("UPDATE chambre SET num = ? WHERE no = ?")) {
-            ps.setString(1, num); ps.setInt(2, no); ps.executeUpdate();
         } catch (SQLException ex) { throw new DAOException(ex); }
     }
 
@@ -70,40 +55,56 @@ public class ChambreDAOJdbc implements ChambreDAO {
     }
 
     @Override
-    public List<Chambre> getAllChambres() {
-        return getChambresList("SELECT * FROM chambre");
+    public void updateChambre(Chambre c) {
+        try (PreparedStatement ps = conn.prepareStatement("UPDATE chambre SET prix = ?, capacite = ? WHERE no = ?")) {
+            ps.setFloat(1, c.getPrix()); ps.setInt(2, c.getCapacite()); ps.setInt(3, c.getNo()); ps.executeUpdate();
+        } catch (SQLException ex) { throw new DAOException(ex); }
     }
 
     @Override
-    public List<Chambre> getChambresNonOccupees() {
-        return getChambresList("SELECT * FROM chambre WHERE num IS NULL");
+    public List<Chambre> getAllChambres() {
+        return lister(SELECT + " ORDER BY c.no");
+    }
+
+    @Override
+    public List<Chambre> getChambresAvecPlaceLibre() {
+        return lister("SELECT * FROM (" + SELECT + ") t WHERE t.nb_occupants < t.capacite ORDER BY t.no");
     }
 
     @Override
     public Chambre getChambreByNoPourMiseAJour(int no) {
-        try (PreparedStatement ps = conn.prepareStatement("SELECT * FROM chambre WHERE no = ? FOR UPDATE")) {
-            ps.setInt(1, no);
-            try (ResultSet rs = ps.executeQuery()) {
-                if (rs.next()) return extractChambre(rs);
-            }
-        } catch (SQLException ex) { throw new DAOException(ex); }
-        return null;
+        Chambre c = premiere(lister("SELECT c.*, 0 AS nb_occupants FROM chambre c WHERE c.no = ? FOR UPDATE", no));
+        if (c != null) c.setNbOccupants(compterOccupants(no));
+        return c;
     }
 
-    /**
-     * Méthode utilitaire : exécute une requête SELECT sans paramètre
-     * et convertit chaque ligne du résultat en objet Chambre.
-     */
-    private List<Chambre> getChambresList(String query) {
+    @Override
+    public int compterOccupants(int no) {
+        try (PreparedStatement ps = conn.prepareStatement("SELECT COUNT(*) FROM eleve WHERE no = ? LOCK IN SHARE MODE")) {
+            ps.setInt(1, no);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? rs.getInt(1) : 0;
+            }
+        } catch (SQLException ex) { throw new DAOException(ex); }
+    }
+
+    // exécute une requête (paramètres dans l'ordre des ?) et construit la liste des chambres trouvées
+    private List<Chambre> lister(String sql, Object... parametres) {
         List<Chambre> list = new ArrayList<>();
-        try (Statement st = conn.createStatement(); ResultSet rs = st.executeQuery(query)) {
-            while (rs.next()) list.add(extractChambre(rs));
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
+            for (int i = 0; i < parametres.length; i++) ps.setObject(i + 1, parametres[i]);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    Chambre c = new Chambre(rs.getInt("no"), rs.getFloat("prix"), rs.getInt("capacite"));
+                    c.setNbOccupants(rs.getInt("nb_occupants"));
+                    list.add(c);
+                }
+            }
         } catch (SQLException ex) { throw new DAOException(ex); }
         return list;
     }
 
-    /** Construit un objet Chambre à partir de la ligne courante du ResultSet. */
-    private Chambre extractChambre(ResultSet rs) throws SQLException {
-        return new Chambre(rs.getInt("no"), rs.getString("num"), rs.getFloat("prix"));
+    private static Chambre premiere(List<Chambre> chambres) {
+        return chambres.isEmpty() ? null : chambres.get(0);
     }
 }

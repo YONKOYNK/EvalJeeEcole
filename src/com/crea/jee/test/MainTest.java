@@ -33,20 +33,19 @@ public class MainTest {
         System.out.println("=========================================\n");
 
         try {
-            // Création d'une chambre libre n° 999
+            // Création d'une chambre double libre n° 999
             System.out.println("--- 1. Tests sur les CHAMBRES ---");
-            Chambre c1 = new Chambre(999, null, 150.5f);
+            Chambre c1 = new Chambre(999, 150.5f, 2);
             chambreDAO.addChambre(c1);
             System.out.println("[OK] Chambre 999 ajoutée.");
 
-            // Création d'un élève lié à la chambre 999, puis affectation de la chambre à cet élève
+            // Création d'un élève directement affecté à la chambre 999 (c'est l'élève qui porte le n° de sa chambre)
             System.out.println("\n--- 2. Tests sur les ÉLÈVES ---");
             Eleve e1 = new Eleve("TEST001", 999, "Marc Test", 25, "123 Rue du Code");
             eleveDAO.addEleve(e1);
             System.out.println("[OK] Élève TEST001 ajouté.");
             
-            chambreDAO.updateOccupant(999, "TEST001");
-            System.out.println("[OK] Chambre 999 assignée.");
+            System.out.println("[OK] Chambre 999 : " + chambreDAO.getChambreByNo(999).getNbOccupants() + " occupant(s) sur 2.");
 
             // Mises à jour sur des données déjà présentes en base (UV "JAVA_Grp1", élève "AGUE001")
             System.out.println("\n--- 3. Tests sur UV et INSCRIT ---");
@@ -58,7 +57,6 @@ public class MainTest {
 
             // Suppression des données de test, dans l'ordre imposé par les clés étrangères
             System.out.println("\n--- 4. Tests de SUPPRESSION ---");
-            chambreDAO.updateOccupant(999, null); // Libérer avant suppression
             eleveDAO.deleteEleve("TEST001");
             System.out.println("[OK] Élève TEST001 supprimé.");
             

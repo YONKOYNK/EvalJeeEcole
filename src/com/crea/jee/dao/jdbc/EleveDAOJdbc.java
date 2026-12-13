@@ -131,4 +131,16 @@ public class EleveDAOJdbc implements EleveDAO {
             ps.executeUpdate();
         } catch (SQLException ex) { throw new DAOException(ex); }
     }
+
+    @Override
+    public List<Eleve> getElevesByChambre(int no) {
+        List<Eleve> list = new ArrayList<>();
+        try (PreparedStatement ps = conn.prepareStatement("SELECT * FROM eleve WHERE no = ? ORDER BY nom")) {
+            ps.setInt(1, no);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) list.add(extractEleve(rs));
+            }
+        } catch (SQLException ex) { throw new DAOException(ex); }
+        return list;
+    }
 }

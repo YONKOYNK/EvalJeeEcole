@@ -7,6 +7,10 @@ import java.util.List;
  * DAO (Data Access Object) de la table "chambre".
  * Regroupe toutes les requêtes SQL concernant les chambres.
  * <p>
+ * Les occupants ne sont pas stockés dans la chambre : chaque élève porte le numéro de sa chambre
+ * ({@code eleve.no}, voir {@link EleveDAO#updateChambre(String, Integer)}). Chaque chambre lue est renvoyée
+ * avec son nombre d'occupants ({@link Chambre#getNbOccupants()}).
+ * <p>
  * Interface : la couche métier ne dépend que de ce contrat. L'implémentation JDBC est
  * {@link com.crea.jee.dao.jdbc.ChambreDAOJdbc} ; on l'obtient par {@link DAOFactory#getChambreDAO()}.
  * Toutes les méthodes lèvent une {@link DAOException} si la requête SQL échoue.
@@ -14,8 +18,8 @@ import java.util.List;
 public interface ChambreDAO {
 
     /**
-     * Ajoute une nouvelle chambre en base.
-     * @param c la chambre à insérer (num peut être null si la chambre est libre)
+     * Ajoute une nouvelle chambre en base (sans occupant).
+     * @param c la chambre à insérer (numéro, prix, capacité)
      */
     void addChambre(Chambre c);
 
@@ -34,17 +38,10 @@ public interface ChambreDAO {
     Chambre getChambreByOccupant(String num);
 
     /**
-     * Supprime une chambre.
+     * Supprime une chambre. Ses occupants n'ont plus de chambre ({@code ON DELETE SET NULL} sur {@code eleve.no}).
      * @param no numéro de la chambre à supprimer
      */
     void deleteChambre(int no);
-
-    /**
-     * Change l'occupant d'une chambre.
-     * @param no numéro de la chambre
-     * @param num numéro du nouvel occupant (null pour libérer la chambre)
-     */
-    void updateOccupant(int no, String num);
 
     /**
      * Modifie le prix d'une chambre.
@@ -53,17 +50,32 @@ public interface ChambreDAO {
      */
     void updatePrix(int no, float prix);
 
-    /** @return la liste de toutes les chambres */
+    /**
+     * Modifie le prix et la capacité d'une chambre.
+     * @param c la chambre avec ses nouvelles valeurs ; son numéro désigne la ligne à modifier
+     */
+    void updateChambre(Chambre c);
+
+    /** @return la liste de toutes les chambres, par numéro */
     List<Chambre> getAllChambres();
 
-    /** @return la liste des chambres libres (sans occupant) */
-    List<Chambre> getChambresNonOccupees();
+    /** @return les chambres qui ont encore au moins une place libre, par numéro */
+    List<Chambre> getChambresAvecPlaceLibre();
 
     /**
-     * Lit une chambre en <b>verrouillant</b> sa ligne jusqu'à la fin de la transaction ({@code SELECT ... FOR UPDATE}) :
-     * deux élèves ne peuvent pas obtenir la même chambre en même temps. À appeler dans une transaction.
+     * Lit une chambre en <b>verrouillant</b> sa ligne jusqu'à la fin de la transaction ({@code SELECT ... FOR UPDATE}),
+     * puis recompte ses occupants : deux élèves ne peuvent pas obtenir la dernière place en même temps.
+     * À appeler dans une transaction.
      * @param no numéro de la chambre
-     * @return la chambre, ou null si elle n'existe pas
+     * @return la chambre (nombre d'occupants à jour), ou null si elle n'existe pas
      */
     Chambre getChambreByNoPourMiseAJour(int no);
+
+    /**
+     * Compte les occupants d'une chambre par une lecture verrouillée ({@code LOCK IN SHARE MODE}) :
+     * dans une transaction, le résultat tient compte des affectations validées juste avant.
+     * @param no numéro de la chambre
+     * @return le nombre d'élèves qui l'occupent
+     */
+    int compterOccupants(int no);
 }

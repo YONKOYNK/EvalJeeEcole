@@ -21,7 +21,8 @@ public interface StatistiquesDAO {
 
     /**
      * Chiffres clés de l'école, calculés en une seule requête.
-     * @return nbEleves, elevesSansChambre, nbChambres, nbChambresOccupees, loyersEncaisses, nbLivres,
+     * @return nbEleves, elevesSansChambre, nbChambres, nbChambresOccupees (au moins un occupant),
+     *         nbPlaces (somme des capacités), nbPlacesOccupees, loyersEncaisses, nbLivres,
      *         nbLivresEmpruntes, nbUvs, nbInscriptions, notesManquantes, moyenneGenerale, nbComptes, nbAdmins
      */
     Map<String, Object> getChiffresCles();

@@ -81,4 +81,11 @@ public interface EleveDAO {
      * @param no numéro de la chambre, ou null
      */
     void updateChambre(String num, Integer no);
+
+    /**
+     * Les occupants d'une chambre.
+     * @param no numéro de la chambre
+     * @return les élèves dont la chambre est {@code no}, par nom
+     */
+    List<Eleve> getElevesByChambre(int no);
 }

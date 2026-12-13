@@ -1,60 +1,65 @@
 package com.crea.jee.view;
 
 import java.util.List;
-import java.util.Objects;
 
 import javax.swing.JComboBox;
 import javax.swing.JTextField;
 
-import com.crea.jee.dao.DAOFactory;
 import com.crea.jee.dao.ChambreDAO;
+import com.crea.jee.dao.DAOFactory;
+import com.crea.jee.dao.EleveDAO;
 import com.crea.jee.models.Chambre;
+import com.crea.jee.models.Eleve;
 
 /**
  * Onglet « Chambres » : affichage, ajout, modification et suppression des chambres,
- * et attribution d'une chambre à un élève.
- * Toutes les opérations passent par {@link ChambreDAO}.
+ * et affectation d'un élève à une chambre (dans la limite de sa capacité).
+ * Les opérations passent par {@link ChambreDAO} et {@link EleveDAO} (c'est l'élève qui porte le numéro de sa chambre).
  */
 public class ChambrePanel extends BasePanel {
 
     private static final long serialVersionUID = 1L;
 
     private final ChambreDAO dao = DAOFactory.getChambreDAO();
+    private final EleveDAO eleveDAO = DAOFactory.getEleveDAO();
 
     // Champs du formulaire
     private final JTextField champNo = new JTextField(15);
-    private final JTextField champOccupant = new JTextField(15);
     private final JTextField champPrix = new JTextField(15);
+    private final JTextField champCapacite = new JTextField(15);
+    private final JTextField champEleve = new JTextField(15);
     // Filtre d'affichage du tableau
-    private final JComboBox<String> filtre = new JComboBox<>(new String[] { "Toutes les chambres", "Chambres libres" });
+    private final JComboBox<String> filtre = new JComboBox<>(new String[] { "Toutes les chambres", "Chambres avec places libres" });
 
     public ChambrePanel() {
-        super("N° chambre", "Occupant (n° élève)", "Prix");
+        super("N° chambre", "Prix", "Capacité", "Occupants");
 
         ajouterChamp("Afficher", filtre);
         ajouterChamp("N° chambre *", champNo);
-        ajouterChamp("Occupant (n° élève)", champOccupant);
         ajouterChamp("Prix *", champPrix);
+        ajouterChamp("Capacité (places)", champCapacite);
+        ajouterChamp("Élève (n°) à affecter / retirer", champEleve);
         // Quand on change de filtre, on recharge le tableau
         filtre.addActionListener(e -> actualiser());
 
         ajouterBouton("Ajouter", this::ajouter);
-        ajouterBouton("Modifier le prix", this::modifierPrix);
-        ajouterBouton("Attribuer / libérer", this::changerOccupant);
+        ajouterBouton("Modifier prix / capacité", this::modifier);
+        ajouterBouton("Affecter l'élève", this::affecter);
+        ajouterBouton("Retirer l'élève", this::retirer);
         ajouterBouton("Rechercher par n° chambre", this::rechercherParNo);
-        ajouterBouton("Rechercher par occupant", this::rechercherParOccupant);
+        ajouterBouton("Rechercher la chambre de l'élève", this::rechercherParOccupant);
         ajouterBouton("Supprimer", this::supprimer);
 
         actualiser();
     }
 
-    /** Recharge le tableau selon le filtre choisi (toutes les chambres ou seulement les libres). */
+    /** Recharge le tableau selon le filtre choisi (toutes les chambres ou seulement celles qui ont de la place). */
     @Override
     protected void actualiser() {
-        List<Chambre> chambres = filtre.getSelectedIndex() == 1 ? dao.getChambresNonOccupees() : dao.getAllChambres();
+        List<Chambre> chambres = filtre.getSelectedIndex() == 1 ? dao.getChambresAvecPlaceLibre() : dao.getAllChambres();
         viderTableau();
         for (Chambre c : chambres) {
-            ajouterLigne(c.getNo(), c.getNum(), c.getPrix());
+            ajouterLigne(c.getNo(), c.getPrix(), c.getCapacite(), c.getNbOccupants() + " / " + c.getCapacite());
         }
     }
 
@@ -62,111 +67,123 @@ public class ChambrePanel extends BasePanel {
     @Override
     protected void ligneSelectionnee(int row) {
         champNo.setText(valeur(row, 0));
-        champOccupant.setText(valeur(row, 1));
-        champPrix.setText(valeur(row, 2));
+        champPrix.setText(valeur(row, 1));
+        champCapacite.setText(valeur(row, 2));
     }
 
-    /** Ajoute une nouvelle chambre à partir du formulaire. */
+    /** Ajoute une nouvelle chambre (sans occupant) à partir du formulaire. */
     private void ajouter() {
         int no = entier(champNo, "N° chambre");
-        Chambre c = new Chambre(no, texteOuNull(champOccupant), decimal(champPrix, "Prix"));
-
+        Integer capacite = entierOuNull(champCapacite, "Capacité");
         if (dao.getChambreByNo(no) != null) {
             erreur("La chambre n° " + no + " existe déjà.");
             return;
         }
-        dao.addChambre(c);
+        dao.addChambre(new Chambre(no, decimal(champPrix, "Prix"), capacite == null ? 1 : capacite));
         afficherTout();
-
-        if (dao.getChambreByNo(no) != null) {
-            selectionnerLigne(0, String.valueOf(no));
-            succes("Chambre n° " + no + " ajoutée.");
-        } else {
-            erreur("L'ajout a échoué. Si un occupant est indiqué, vérifiez que cet élève existe." + VOIR_CONSOLE);
-        }
+        selectionnerLigne(0, String.valueOf(no));
+        succes("Chambre n° " + no + " ajoutée.");
     }
 
-    /** Modifie le prix de la chambre dont le numéro est saisi. */
-    private void modifierPrix() {
+    /** Modifie le prix et la capacité (jamais en dessous du nombre d'occupants). */
+    private void modifier() {
         int no = entier(champNo, "N° chambre");
-        float prix = decimal(champPrix, "Prix");
-        if (dao.getChambreByNo(no) == null) {
+        Chambre c = dao.getChambreByNo(no);
+        if (c == null) {
             erreur("La chambre n° " + no + " n'existe pas.");
             return;
         }
-        dao.updatePrix(no, prix);
+        Integer capacite = entierOuNull(champCapacite, "Capacité");
+        c.setPrix(decimal(champPrix, "Prix"));
+        if (capacite != null) c.setCapacite(capacite);
+        if (c.getCapacite() < Math.max(1, c.getNbOccupants())) {
+            erreur("La capacité doit être au moins égale à 1 et au nombre d'occupants (" + c.getNbOccupants() + ").");
+            return;
+        }
+        dao.updateChambre(c);
         actualiser();
         selectionnerLigne(0, String.valueOf(no));
-        succes("Prix de la chambre n° " + no + " modifié.");
+        succes("Chambre n° " + no + " modifiée.");
     }
 
-    /**
-     * Attribue la chambre à l'élève saisi dans « Occupant ».
-     * Si le champ « Occupant » est vide, la chambre est libérée.
-     */
-    private void changerOccupant() {
+    /** Affecte l'élève saisi à la chambre, s'il reste une place (sa place dans son ancienne chambre se libère). */
+    private void affecter() {
         int no = entier(champNo, "N° chambre");
-        String occupant = texteOuNull(champOccupant);
-        if (dao.getChambreByNo(no) == null) {
-            erreur("La chambre n° " + no + " n'existe pas.");
+        String num = texte(champEleve, "Élève (n°)");
+        Chambre c = dao.getChambreByNo(no);
+        Eleve e = eleveDAO.getEleveByNum(num);
+        if (c == null || e == null) {
+            erreur(c == null ? "La chambre n° " + no + " n'existe pas." : "L'élève " + num + " n'existe pas.");
             return;
         }
-        dao.updateOccupant(no, occupant);
-        actualiser();
-
-        // Vérification : l'occupant enregistré est-il bien celui demandé ?
-        Chambre c = dao.getChambreByNo(no);
-        if (c != null && Objects.equals(c.getNum(), occupant)) {
-            selectionnerLigne(0, String.valueOf(no));
-            succes(occupant == null ? "Chambre n° " + no + " libérée." : "Chambre n° " + no + " attribuée à l'élève " + occupant + ".");
-        } else {
-            erreur("La modification a échoué. Vérifiez que l'élève existe et n'occupe pas déjà une autre chambre." + VOIR_CONSOLE);
+        if (Integer.valueOf(no).equals(e.getNo())) {
+            information("L'élève " + num + " occupe déjà la chambre n° " + no + ".");
+            return;
         }
+        if (c.isComplete()) {
+            erreur("La chambre n° " + no + " est complète (" + c.getNbOccupants() + " / " + c.getCapacite() + ").");
+            return;
+        }
+        eleveDAO.updateChambre(num, no);
+        actualiser();
+        selectionnerLigne(0, String.valueOf(no));
+        succes("L'élève " + num + " occupe maintenant la chambre n° " + no + ".");
+    }
+
+    /** Retire l'élève saisi de sa chambre. */
+    private void retirer() {
+        String num = texte(champEleve, "Élève (n°)");
+        Eleve e = eleveDAO.getEleveByNum(num);
+        if (e == null || e.getNo() == null) {
+            erreur(e == null ? "L'élève " + num + " n'existe pas." : "L'élève " + num + " n'a pas de chambre.");
+            return;
+        }
+        eleveDAO.updateChambre(num, null);
+        actualiser();
+        succes("L'élève " + num + " n'a plus de chambre (place libérée dans la chambre n° " + e.getNo() + ").");
     }
 
     /** Recherche une chambre par son numéro. */
     private void rechercherParNo() {
         int no = entier(champNo, "N° chambre");
-        if (dao.getChambreByNo(no) == null) {
+        Chambre c = dao.getChambreByNo(no);
+        if (c == null) {
             erreur("La chambre n° " + no + " n'existe pas.");
             return;
         }
         afficherTout();
         selectionnerLigne(0, String.valueOf(no));
-        information("Chambre n° " + no + " trouvée.");
+        information("Chambre n° " + no + " : " + c.getNbOccupants() + " occupant(s) sur " + c.getCapacite() + " place(s).");
     }
 
-    /** Recherche la chambre occupée par l'élève saisi dans « Occupant ». */
+    /** Recherche la chambre occupée par l'élève saisi. */
     private void rechercherParOccupant() {
-        String occupant = texte(champOccupant, "Occupant (n° élève)");
-        Chambre c = dao.getChambreByOccupant(occupant);
+        String num = texte(champEleve, "Élève (n°)");
+        Chambre c = dao.getChambreByOccupant(num);
         if (c == null) {
-            erreur("L'élève " + occupant + " n'occupe aucune chambre.");
+            erreur("L'élève " + num + " n'occupe aucune chambre.");
             return;
         }
         afficherTout();
         selectionnerLigne(0, String.valueOf(c.getNo()));
-        information("L'élève " + occupant + " occupe la chambre n° " + c.getNo() + ".");
+        information("L'élève " + num + " occupe la chambre n° " + c.getNo() + ".");
     }
 
-    /** Supprime la chambre dont le numéro est saisi (après confirmation). */
+    /** Supprime la chambre dont le numéro est saisi (après confirmation) ; ses occupants n'ont plus de chambre. */
     private void supprimer() {
         int no = entier(champNo, "N° chambre");
-        if (dao.getChambreByNo(no) == null) {
+        Chambre c = dao.getChambreByNo(no);
+        if (c == null) {
             erreur("La chambre n° " + no + " n'existe pas.");
             return;
         }
-        if (!confirmer("Supprimer la chambre n° " + no + " ?")) return;
+        String detail = c.isLibre() ? "" : " Ses " + c.getNbOccupants() + " occupant(s) n'auront plus de chambre.";
+        if (!confirmer("Supprimer la chambre n° " + no + " ?" + detail)) return;
 
         dao.deleteChambre(no);
         actualiser();
-
-        if (dao.getChambreByNo(no) == null) {
-            vider();
-            succes("Chambre n° " + no + " supprimée.");
-        } else {
-            erreur("La suppression a échoué (la chambre est peut-être encore liée à un élève)." + VOIR_CONSOLE);
-        }
+        vider();
+        succes("Chambre n° " + no + " supprimée.");
     }
 
     /** Repasse le filtre sur « Toutes les chambres » pour être sûr de voir la ligne recherchée. */
