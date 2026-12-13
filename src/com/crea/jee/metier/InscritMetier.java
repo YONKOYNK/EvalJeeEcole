@@ -8,6 +8,7 @@ import com.crea.jee.dao.EleveDAO;
 import com.crea.jee.dao.InscritDAO;
 import com.crea.jee.dao.UvDAO;
 import com.crea.jee.models.Inscrit;
+import com.crea.jee.models.Uv;
 
 /**
  * Traitement métier des actions sur les inscriptions (un élève inscrit à une UV, avec une note facultative).
@@ -193,16 +194,21 @@ public class InscritMetier extends Metier {
 
 	/**
 	 * Inscrit un élève à une UV, à appeler dans une transaction : l'UV est lue en verrouillant sa ligne
-	 * ({@code SELECT ... FOR UPDATE}), puis on vérifie le doublon (et la capacité) avant d'ajouter.
-	 * Deux inscriptions simultanées à la même UV sont ainsi traitées l'une après l'autre.
+	 * ({@code SELECT ... FOR UPDATE}), puis on vérifie le doublon et la capacité avant d'ajouter.
+	 * Deux inscriptions simultanées à la même UV sont ainsi traitées l'une après l'autre : la dernière place
+	 * ne peut pas être donnée deux fois.
 	 */
 	private static void inscrire(String num, String code, Float note) {
-		if (new UvDAO().getUvByCodePourMiseAJour(code) == null) {
+		Uv uv = new UvDAO().getUvByCodePourMiseAJour(code);
+		if (uv == null) {
 			throw new RegleMetierException("L'UV « " + code + " » n'existe pas.");
 		}
 		InscritDAO dao = new InscritDAO();
 		if (dao.getInscription(num, code) != null) {
 			throw new RegleMetierException("L'élève « " + num + " » est déjà inscrit à l'UV « " + code + " ».");
+		}
+		if (uv.isComplete()) {
+			throw new RegleMetierException("L'UV « " + code + " » est complète (capacité : " + uv.getCapacite() + " élève(s)) : inscription refusée.");
 		}
 		dao.addInscription(new Inscrit(code, num, note));
 	}

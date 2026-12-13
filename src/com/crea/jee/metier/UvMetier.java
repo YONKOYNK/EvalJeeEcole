@@ -73,16 +73,18 @@ public class UvMetier extends Metier {
 		return PAGE_FORMULAIRE;
 	}
 
-	/** Ajoute une UV : {@code codeuv}, {@code nbhuv} et {@code coorduv} (coordinateur, facultatif). */
+	/**
+	 * Ajoute une UV : {@code codeuv}, {@code nbhuv}, et facultatifs : {@code coorduv} (coordinateur),
+	 * {@code intituleuv}, {@code creditsuv} (crédits ECTS), {@code capaciteuv} (places ; vide = illimité).
+	 */
 	public static String processAdd(HttpServletRequest request) {
-		String code = Saisie.texte(request.getParameter("codeuv"));
-		Integer nbh = Saisie.entier(request.getParameter("nbhuv"));
-		String coord = Saisie.texte(request.getParameter("coorduv"));
+		Uv saisie = lireSaisie(request);
+		String code = saisie.getCode();
 
 		request.setAttribute("modeAjout", Boolean.TRUE);
-		request.setAttribute("uv", new Uv(code, nbh == null ? 0 : nbh, coord));
+		request.setAttribute("uv", saisie);
 
-		String probleme = verifier(code, nbh, coord);
+		String probleme = verifier(request, saisie);
 		if (probleme != null) {
 			erreur(request, probleme);
 			return PAGE_FORMULAIRE;
@@ -96,7 +98,7 @@ public class UvMetier extends Metier {
 				erreur(request, "Une UV avec le code « " + code + " » existe déjà.");
 				return PAGE_FORMULAIRE;
 			}
-			dao.addUv(new Uv(code, nbh, coord));
+			dao.addUv(saisie);
 			if (dao.getUvByCode(code) == null) {
 				erreur(request, "L'ajout a échoué (voir la console du serveur).");
 				return PAGE_FORMULAIRE;
@@ -128,14 +130,16 @@ public class UvMetier extends Metier {
 		}
 	}
 
-	/** Modifie le nombre d'heures et le coordinateur de l'UV {@code codeuv}. */
+	/**
+	 * Modifie l'UV {@code codeuv} (mêmes champs que l'ajout). La capacité ne peut pas descendre sous le nombre
+	 * d'élèves déjà inscrits : la vérification est faite UV verrouillée, dans la transaction de la modification.
+	 */
 	public static String processUpdate(HttpServletRequest request) {
-		String code = Saisie.texte(request.getParameter("codeuv"));
-		Integer nbh = Saisie.entier(request.getParameter("nbhuv"));
-		String coord = Saisie.texte(request.getParameter("coorduv"));
+		Uv saisie = lireSaisie(request);
+		String code = saisie.getCode();
 
-		request.setAttribute("uv", new Uv(code, nbh == null ? 0 : nbh, coord));
-		String probleme = verifier(code, nbh, coord);
+		request.setAttribute("uv", saisie);
+		String probleme = verifier(request, saisie);
 		if (probleme != null) {
 			erreur(request, probleme);
 			return PAGE_FORMULAIRE;
@@ -149,10 +153,19 @@ public class UvMetier extends Metier {
 				erreur(request, "Cette UV est introuvable.");
 				return liste(request);
 			}
-			enTransaction(() -> {
-				dao.updateNbh(code, nbh);
-				dao.updateCoord(code, coord);
-			});
+			try {
+				enTransaction(() -> {
+					Uv actuelle = dao.getUvByCodePourMiseAJour(code);
+					if (saisie.getCapacite() != null && saisie.getCapacite() < actuelle.getNbInscrits()) {
+						throw new RegleMetierException("La capacité ne peut pas être inférieure au nombre d'élèves déjà inscrits ("
+								+ actuelle.getNbInscrits() + ").");
+					}
+					dao.updateUv(saisie);
+				});
+			} catch (RegleMetierException e) {
+				erreur(request, e.getMessage());
+				return PAGE_FORMULAIRE;
+			}
 			succes(request, "L'UV " + code + " a bien été modifiée.");
 			return rediriger("getuvbycode", "codeuv", code);
 		} finally {
@@ -189,17 +202,38 @@ public class UvMetier extends Metier {
 
 	// --- méthodes privées ---
 
+	// lit les champs du formulaire (un nombre mal saisi devient null, et l'erreur est signalée par verifier)
+	private static Uv lireSaisie(HttpServletRequest request) {
+		Integer nbh = Saisie.entier(request.getParameter("nbhuv"));
+		return new Uv(Saisie.texte(request.getParameter("codeuv")), nbh == null ? 0 : nbh,
+				Saisie.texte(request.getParameter("coorduv")), Saisie.texte(request.getParameter("intituleuv")),
+				Saisie.entier(request.getParameter("creditsuv")), Saisie.entier(request.getParameter("capaciteuv")));
+	}
+
 	// vérifie les champs du formulaire ; renvoie le message d'erreur, ou null si tout est correct
-	private static String verifier(String code, Integer nbh, String coord) {
+	private static String verifier(HttpServletRequest request, Uv uv) {
+		String code = uv.getCode();
 		if (code == null || code.length() > 100) {
 			return "Le code est obligatoire (100 caractères maximum).";
 		}
 		// la colonne nbh est un TINYINT en base : 127 au maximum
-		if (nbh == null || nbh <= 0 || nbh > 127) {
+		if (uv.getNbh() <= 0 || uv.getNbh() > 127) {
 			return "Le nombre d'heures doit être un entier entre 1 et 127.";
 		}
-		if (coord != null && coord.length() > 255) {
+		if (uv.getCoord() != null && uv.getCoord().length() > 255) {
 			return "Le coordinateur ne doit pas dépasser 255 caractères.";
+		}
+		if (uv.getIntitule() != null && uv.getIntitule().length() > 150) {
+			return "L'intitulé ne doit pas dépasser 150 caractères.";
+		}
+		// champ rempli mais illisible (Saisie.entier a renvoyé null) ou hors limites
+		if (Saisie.texte(request.getParameter("creditsuv")) != null
+				&& (uv.getCredits() == null || uv.getCredits() < 0 || uv.getCredits() > 60)) {
+			return "Les crédits doivent être un entier entre 0 et 60 (ou rester vides).";
+		}
+		if (Saisie.texte(request.getParameter("capaciteuv")) != null
+				&& (uv.getCapacite() == null || uv.getCapacite() < 1 || uv.getCapacite() > 1000)) {
+			return "La capacité doit être un entier entre 1 et 1000 (ou rester vide : pas de limite).";
 		}
 		return null;
 	}
