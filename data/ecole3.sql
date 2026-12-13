@@ -145,17 +145,20 @@ CREATE TABLE `emprunt` (
 CREATE TABLE `uv` (
   `code` varchar(100) NOT NULL COMMENT 'Id Code de l''uv',
   `nbh` tinyint NOT NULL COMMENT 'Nombre d''heure de cour',
-  `coord` varchar(255) DEFAULT NULL COMMENT 'COORD'
+  `coord` varchar(255) DEFAULT NULL COMMENT 'COORD',
+  `intitule` varchar(150) DEFAULT NULL COMMENT 'Intitulé (nom complet) de l''UV',
+  `credits` tinyint UNSIGNED DEFAULT NULL COMMENT 'Crédits ECTS obtenus en validant l''UV',
+  `capacite` smallint UNSIGNED DEFAULT NULL COMMENT 'Nombre maximum d''inscrits (NULL = pas de limite)'
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3 COMMENT='Table des unités de valeurs ou d''enseignement';
 
 --
 -- Déchargement des données de la table `uv`
 --
 
-INSERT INTO `uv` (`code`, `nbh`, `coord`) VALUES
-('JAVA_Grp1', 30, 'Mr RIDENE'),
-('maths_info_Grp1', 26, 'Mme ASSELAH'),
-('Web_Service_Grp1', 10, 'Mr PLASSE');
+INSERT INTO `uv` (`code`, `nbh`, `coord`, `intitule`, `credits`, `capacite`) VALUES
+('JAVA_Grp1', 30, 'Mr RIDENE', 'Programmation Java et JEE', 6, 30),
+('maths_info_Grp1', 26, 'Mme ASSELAH', 'Mathématiques pour l''informatique', 5, 25),
+('Web_Service_Grp1', 10, 'Mr PLASSE', 'Services web REST et SOAP', 3, 15);
 
 --
 -- Index pour les tables déchargées

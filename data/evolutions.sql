@@ -6,6 +6,7 @@
 --
 -- 1. Table emprunt : historique des emprunts de livres (prêt, retour), avec ses clés étrangères
 --    et le déclencheur qui clôture les emprunts en cours d'un élève supprimé.
+-- 2. Table uv : colonnes intitule, credits (ECTS) et capacite (places ; NULL = pas de limite).
 
 SET NAMES utf8mb4;
 USE `ecole3`;
@@ -43,3 +44,28 @@ INSERT INTO `emprunt` (`cote`, `num`, `date_emprunt`)
 DROP TRIGGER IF EXISTS `eleve_avant_suppression_emprunts`;
 CREATE TRIGGER `eleve_avant_suppression_emprunts` BEFORE DELETE ON `eleve` FOR EACH ROW
   UPDATE `emprunt` SET `date_retour` = NOW() WHERE `num` = OLD.`num` AND `date_retour` IS NULL;
+
+-- ---------------------------------------------------------------------------------------------
+-- 2. UV : intitulé, crédits et capacité
+-- ---------------------------------------------------------------------------------------------
+-- (MySQL n'a pas de « ADD COLUMN IF NOT EXISTS » : la requête n'est construite que si la colonne manque)
+
+SET @sql = IF((SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE()
+  AND TABLE_NAME = 'uv' AND COLUMN_NAME = 'intitule') = 0,
+  'ALTER TABLE `uv` ADD COLUMN `intitule` varchar(150) DEFAULT NULL COMMENT ''Intitulé (nom complet) de l''''UV''', 'DO 0');
+PREPARE requete FROM @sql; EXECUTE requete; DEALLOCATE PREPARE requete;
+
+SET @sql = IF((SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE()
+  AND TABLE_NAME = 'uv' AND COLUMN_NAME = 'credits') = 0,
+  'ALTER TABLE `uv` ADD COLUMN `credits` tinyint UNSIGNED DEFAULT NULL COMMENT ''Crédits ECTS obtenus en validant l''''UV''', 'DO 0');
+PREPARE requete FROM @sql; EXECUTE requete; DEALLOCATE PREPARE requete;
+
+SET @sql = IF((SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE()
+  AND TABLE_NAME = 'uv' AND COLUMN_NAME = 'capacite') = 0,
+  'ALTER TABLE `uv` ADD COLUMN `capacite` smallint UNSIGNED DEFAULT NULL COMMENT ''Nombre maximum d''''inscrits (NULL = pas de limite)''', 'DO 0');
+PREPARE requete FROM @sql; EXECUTE requete; DEALLOCATE PREPARE requete;
+
+-- Intitulés des UV de démonstration, seulement s'ils ne sont pas déjà renseignés (capacité laissée vide : pas de limite)
+UPDATE `uv` SET `intitule` = 'Programmation Java et JEE', `credits` = 6 WHERE `code` = 'JAVA_Grp1' AND `intitule` IS NULL;
+UPDATE `uv` SET `intitule` = 'Mathématiques pour l''informatique', `credits` = 5 WHERE `code` = 'maths_info_Grp1' AND `intitule` IS NULL;
+UPDATE `uv` SET `intitule` = 'Services web REST et SOAP', `credits` = 3 WHERE `code` = 'Web_Service_Grp1' AND `intitule` IS NULL;
