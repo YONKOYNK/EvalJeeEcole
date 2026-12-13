@@ -1,6 +1,7 @@
 -- Base de données du projet EcoleJEE : ecole3 (export phpMyAdmin de Sofiane, MySQL 8)
 -- Utilisation :  mysql -u root -p < data/ecole3.sql   (ou phpMyAdmin > Importer)
 -- Attention : ce script SUPPRIME puis recrée les 5 tables de la base ecole3.
+-- Base déjà existante (avec des données) : exécuter plutôt data/cascade.sql pour ajouter les règles de cascade.
 
 SET NAMES utf8mb4;
 CREATE DATABASE IF NOT EXISTS `ecole3` DEFAULT CHARACTER SET utf8mb3;
@@ -176,33 +177,43 @@ ALTER TABLE `uv`
 
 --
 -- Contraintes pour les tables déchargées
+-- (règles de cascade : voir data/cascade.sql pour le détail et pour une base déjà existante)
 --
 
 --
 -- Contraintes pour la table `chambre`
 --
 ALTER TABLE `chambre`
-  ADD CONSTRAINT `chambre_fk1` FOREIGN KEY (`num`) REFERENCES `eleve` (`num`) ON UPDATE CASCADE;
+  ADD CONSTRAINT `chambre_fk1` FOREIGN KEY (`num`) REFERENCES `eleve` (`num`) ON DELETE SET NULL ON UPDATE CASCADE;
 
 --
 -- Contraintes pour la table `eleve`
 --
 ALTER TABLE `eleve`
-  ADD CONSTRAINT `Eleve_fk1` FOREIGN KEY (`no`) REFERENCES `chambre` (`no`) ON UPDATE CASCADE;
+  ADD CONSTRAINT `Eleve_fk1` FOREIGN KEY (`no`) REFERENCES `chambre` (`no`) ON DELETE SET NULL ON UPDATE CASCADE;
 
 --
 -- Contraintes pour la table `inscrit`
 --
 ALTER TABLE `inscrit`
-  ADD CONSTRAINT `inscrit_fk1` FOREIGN KEY (`num`) REFERENCES `eleve` (`num`) ON UPDATE CASCADE,
-  ADD CONSTRAINT `inscrit_fk2` FOREIGN KEY (`code`) REFERENCES `uv` (`code`) ON UPDATE CASCADE;
+  ADD CONSTRAINT `inscrit_fk1` FOREIGN KEY (`num`) REFERENCES `eleve` (`num`) ON DELETE CASCADE ON UPDATE CASCADE,
+  ADD CONSTRAINT `inscrit_fk2` FOREIGN KEY (`code`) REFERENCES `uv` (`code`) ON DELETE CASCADE ON UPDATE CASCADE;
 
 --
 -- Contraintes pour la table `livre`
 --
 ALTER TABLE `livre`
-  ADD CONSTRAINT `livre_fk1` FOREIGN KEY (`num`) REFERENCES `eleve` (`num`) ON UPDATE CASCADE;
+  ADD CONSTRAINT `livre_fk1` FOREIGN KEY (`num`) REFERENCES `eleve` (`num`) ON DELETE SET NULL ON UPDATE CASCADE;
 COMMIT;
+
+--
+-- Déclencheur : un livre rendu ne garde pas de date de prêt.
+-- À la suppression d'un élève, ses livres sont rendus (num ET datepret à NULL). Une clé étrangère ne peut mettre
+-- à NULL que sa propre colonne (num) : la date est donc remise à NULL par ce déclencheur.
+--
+DROP TRIGGER IF EXISTS `eleve_avant_suppression`;
+CREATE TRIGGER `eleve_avant_suppression` BEFORE DELETE ON `eleve` FOR EACH ROW
+  UPDATE `livre` SET `num` = NULL, `datepret` = NULL WHERE `num` = OLD.`num`;
 
 /*!40101 SET CHARACTER_SET_CLIENT=@OLD_CHARACTER_SET_CLIENT */;
 /*!40101 SET CHARACTER_SET_RESULTS=@OLD_CHARACTER_SET_RESULTS */;
