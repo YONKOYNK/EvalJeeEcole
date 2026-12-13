@@ -141,7 +141,7 @@
 				<label>Inscrire à l'UV
 					<select name="codeuv" required>
 						<option value="">— UV —</option>
-						<c:forEach items="${uvsProposees}" var="u"><option value="<c:out value='${u.code}'/>"><c:out value="${u.code}" /></option></c:forEach>
+						<c:forEach items="${uvsProposees}" var="u"><option value="<c:out value='${u.code}'/>" ${u.complete ? 'disabled' : ''}><c:out value="${u.code}" /><c:if test="${not empty u.capacite}"> (<c:choose><c:when test="${u.complete}">complète</c:when><c:otherwise><c:out value="${u.placesRestantes}" /> place(s) libre(s)</c:otherwise></c:choose>)</c:if></option></c:forEach>
 					</select>
 				</label>
 				<button type="submit" class="bouton">Inscrire</button>

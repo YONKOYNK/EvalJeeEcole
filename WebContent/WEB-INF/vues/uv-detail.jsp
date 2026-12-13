@@ -4,8 +4,11 @@
 
 <table class="tableau fiche">
 	<tr><th>Code</th><td><c:out value="${uv.code}" /></td></tr>
+	<tr><th>Intitulé</th><td><c:out value="${uv.intitule}" /></td></tr>
 	<tr><th>Nombre d'heures</th><td><c:out value="${uv.nbh}" /></td></tr>
+	<tr><th>Crédits ECTS</th><td><c:out value="${uv.credits}" /></td></tr>
 	<tr><th>Coordinateur</th><td><c:out value="${uv.coord}" /></td></tr>
+	<tr><th>Inscrits / places</th><td><app:places uv="${uv}" /></td></tr>
 </table>
 <div class="barre">
 	<app:lien idaction="formupdateuv" libelle="Modifier" classe="bouton" n1="codeuv" v1="${uv.code}" />

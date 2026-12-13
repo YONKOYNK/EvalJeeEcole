@@ -23,13 +23,16 @@
 <c:when test="${empty uvs}"><p class="vide">Aucune UV.</p></c:when>
 <c:otherwise>
 <table class="tableau">
-	<thead><tr><th>Code</th><th>Heures</th><th>Coordinateur</th><th>Actions</th></tr></thead>
+	<thead><tr><th>Code</th><th>Intitulé</th><th>Heures</th><th>Crédits</th><th>Coordinateur</th><th>Inscrits / places</th><th>Actions</th></tr></thead>
 	<tbody>
 	<c:forEach items="${uvs}" var="u">
 		<tr>
 			<td><c:out value="${u.code}" /></td>
+			<td><c:out value="${u.intitule}" /></td>
 			<td><c:out value="${u.nbh}" /></td>
+			<td><c:out value="${u.credits}" /></td>
 			<td><c:out value="${u.coord}" /></td>
+			<td><app:places uv="${u}" /></td>
 			<td class="actions">
 				<app:lien idaction="getuvbycode" libelle="Fiche" n1="codeuv" v1="${u.code}" />
 				<app:lien idaction="formupdateuv" libelle="Modifier" n1="codeuv" v1="${u.code}" />

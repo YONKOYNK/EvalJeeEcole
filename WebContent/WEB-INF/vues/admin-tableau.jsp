@@ -60,13 +60,18 @@
 <c:when test="${empty resultatsUv}"><p class="vide">Aucune UV.</p></c:when>
 <c:otherwise>
 <table class="tableau">
-	<thead><tr><th>UV</th><th>Coordinateur</th><th>Inscrits</th><th>Moyenne</th><th>Min</th><th>Max</th></tr></thead>
+	<thead><tr><th>UV</th><th>Coordinateur</th><th>Inscrits / places</th><th>Remplissage</th><th>Moyenne</th><th>Min</th><th>Max</th></tr></thead>
 	<tbody>
 	<c:forEach items="${resultatsUv}" var="r">
 		<tr>
 			<td><app:lien idaction="getuvbycode" libelle="${r.code}" n1="codeuv" v1="${r.code}" /></td>
 			<td><c:out value="${r.coord}" /></td>
-			<td><c:out value="${r.nbInscrits}" /></td>
+			<td><c:out value="${r.nbInscrits}" /><c:if test="${not empty r.capacite}"> / <c:out value="${r.capacite}" /></c:if></td>
+			<td><c:choose>
+				<c:when test="${empty r.remplissage}"><span class="info">pas de limite</span></c:when>
+				<c:when test="${r.remplissage >= 100}"><span class="etiquette retard">complète</span></c:when>
+				<c:otherwise><c:out value="${r.remplissage}" /> %</c:otherwise>
+			</c:choose></td>
 			<td><c:choose><c:when test="${empty r.moyenne}">–</c:when><c:otherwise><fmt:formatNumber value="${r.moyenne}" maxFractionDigits="2" /></c:otherwise></c:choose></td>
 			<td><c:choose><c:when test="${empty r.noteMin}">–</c:when><c:otherwise><fmt:formatNumber value="${r.noteMin}" maxFractionDigits="2" /></c:otherwise></c:choose></td>
 			<td><c:choose><c:when test="${empty r.noteMax}">–</c:when><c:otherwise><fmt:formatNumber value="${r.noteMax}" maxFractionDigits="2" /></c:otherwise></c:choose></td>

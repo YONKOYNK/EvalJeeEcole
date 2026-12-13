@@ -21,7 +21,7 @@
 		<select name="codeuv" required>
 			<option value="">(choisir)</option>
 			<c:forEach items="${uvs}" var="u">
-				<option value="<c:out value='${u.code}'/>" ${u.code == inscription.code ? 'selected' : ''}><c:out value="${u.code}" /></option>
+				<option value="<c:out value='${u.code}'/>" ${u.code == inscription.code ? 'selected' : ''} ${u.complete ? 'disabled' : ''}><c:out value="${u.code}" /><c:if test="${not empty u.intitule}"> : <c:out value="${u.intitule}" /></c:if><c:if test="${not empty u.capacite}"> (<c:choose><c:when test="${u.complete}">complète</c:when><c:otherwise><c:out value="${u.placesRestantes}" /> place(s) libre(s)</c:otherwise></c:choose>)</c:if></option>
 			</c:forEach>
 		</select>
 	</label>

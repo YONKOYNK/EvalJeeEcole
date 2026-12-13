@@ -46,14 +46,16 @@ public class StatistiquesDAO {
     }
 
     /**
-     * Résultats par UV : nombre d'inscrits, moyenne, note minimale et maximale.
-     * @return une ligne par UV (code, coord, nbInscrits, moyenne, noteMin, noteMax), y compris les UV sans inscrit
+     * Résultats par UV : nombre d'inscrits, capacité et taux de remplissage, moyenne, note minimale et maximale.
+     * @return une ligne par UV (code, coord, nbInscrits, capacite, remplissage en %, moyenne, noteMin, noteMax),
+     *         y compris les UV sans inscrit ; capacite et remplissage sont null si l'UV n'a pas de limite
      */
     public List<Map<String, Object>> getResultatsParUv() {
-        return lignes("SELECT u.code, u.coord, COUNT(i.num) AS nbInscrits, AVG(i.note) AS moyenne,"
+        return lignes("SELECT u.code, u.coord, COUNT(i.num) AS nbInscrits, u.capacite,"
+                + " ROUND(100 * COUNT(i.num) / u.capacite) AS remplissage, AVG(i.note) AS moyenne,"
                 + " MIN(i.note) AS noteMin, MAX(i.note) AS noteMax"
                 + " FROM uv u LEFT JOIN inscrit i ON i.code = u.code"
-                + " GROUP BY u.code, u.coord ORDER BY u.code");
+                + " GROUP BY u.code, u.coord, u.capacite ORDER BY u.code");
     }
 
     /**
