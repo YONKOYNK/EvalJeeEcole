@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Fonction EL qui applique dans les JSP la même règle de droits que le contrôleur (classe metier.Droits). -->
+<taglib xmlns="http://java.sun.com/xml/ns/javaee"
+	xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+	xsi:schemaLocation="http://java.sun.com/xml/ns/javaee http://java.sun.com/xml/ns/javaee/web-jsptaglibrary_2_1.xsd"
+	version="2.1">
+	<tlib-version>1.0</tlib-version>
+	<short-name>droits</short-name>
+	<uri>/WEB-INF/droits.tld</uri>
+	<function>
+		<description>true si l'utilisateur connecté peut exécuter l'action idaction</description>
+		<name>autorise</name>
+		<function-class>com.crea.jee.metier.Droits</function-class>
+		<function-signature>boolean autorise(com.crea.jee.models.Utilisateur, java.lang.String)</function-signature>
+	</function>
+</taglib>

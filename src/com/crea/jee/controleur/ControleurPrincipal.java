@@ -8,13 +8,17 @@ import javax.servlet.annotation.WebServlet;
 import javax.servlet.http.HttpServlet;
 import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
+import javax.servlet.http.HttpSession;
 
+import com.crea.jee.metier.AdminMetier;
 import com.crea.jee.metier.ChambreMetier;
+import com.crea.jee.metier.Droits;
 import com.crea.jee.metier.EleveMetier;
 import com.crea.jee.metier.InscritMetier;
 import com.crea.jee.metier.LivreMetier;
 import com.crea.jee.metier.Metier;
 import com.crea.jee.metier.UvMetier;
+import com.crea.jee.models.Utilisateur;
 
 /**
  * Contrôleur unique de l'application (architecture MVC2).
@@ -58,9 +62,34 @@ public class ControleurPrincipal extends HttpServlet {
 			idaction = "";
 		}
 
-		// Une suppression ne doit jamais partir d'un simple lien (GET) : seulement d'un formulaire (POST)
-		if (idaction.startsWith("delete") && !"POST".equals(request.getMethod())) {
-			request.setAttribute("erreur", "Une suppression doit être envoyée depuis un formulaire.");
+		// utilisateur connecté (le FiltreAuthentification garantit qu'il y en a un)
+		HttpSession session = request.getSession(false);
+		Utilisateur utilisateur = session == null ? null
+				: (Utilisateur) session.getAttribute(ConnexionControleur.SESSION_UTILISATEUR);
+
+		// Droits : les actions de modification et d'administration sont réservées à l'administrateur
+		if (!Droits.autorise(utilisateur, idaction)) {
+			response.setStatus(HttpServletResponse.SC_FORBIDDEN);
+			request.setAttribute("erreur", "Action réservée à l'administrateur.");
+		}
+		// Un ajout, une modification ou une suppression ne part jamais d'un simple lien (GET) : seulement d'un formulaire (POST)
+		else if (Droits.modifieDonnees(idaction) && !"POST".equals(request.getMethod())) {
+			request.setAttribute("erreur", "Une modification doit être envoyée depuis un formulaire.");
+		}
+
+		/* ---------- Administration ---------- */
+		else if (idaction.equals("admintableaudebord")) {
+			pagejsp = AdminMetier.processTableauDeBord(request);
+		} else if (idaction.equals("admincomptes")) {
+			pagejsp = AdminMetier.processComptes(request);
+		} else if (idaction.equals("addCompte")) {
+			pagejsp = AdminMetier.processAddCompte(request);
+		} else if (idaction.equals("updateRoleCompte")) {
+			pagejsp = AdminMetier.processUpdateRole(request);
+		} else if (idaction.equals("updateMotDePasseCompte")) {
+			pagejsp = AdminMetier.processUpdateMotDePasse(request);
+		} else if (idaction.equals("deleteCompte")) {
+			pagejsp = AdminMetier.processDeleteCompte(request);
 		}
 
 		/* ---------- Élèves ---------- */
