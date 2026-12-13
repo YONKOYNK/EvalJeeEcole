@@ -1,8 +1,9 @@
 # EcoleJEE — gestion d'école (application web JEE)
 
 Application web en architecture **MVC2** : un contrôleur unique (servlet), des classes métier, des DAO JDBC
-et des vues JSP. Elle gère les 5 tables de la base `ecole3` : **élèves, chambres, livres, UV, inscriptions**
-(liste, recherche, fiche, ajout, modification, suppression).
+et des vues JSP. Elle gère les tables de la base `ecole3` : **élèves, chambres, livres, UV, inscriptions**
+(liste, recherche, fiche, ajout, modification, suppression), plus l'**historique des emprunts** et les comptes de connexion.
+Depuis la fiche d'un élève on gère directement ses **associations** : chambre, prêts de livres, inscriptions aux UV.
 
 | Couche | Où | Rôle |
 |---|---|---|
@@ -47,7 +48,9 @@ Il faut : **JDK 21**, **Tomcat 9** (`javax.servlet`), **MySQL** (3306, ou 8889 a
 
 1. **Base de données** : le schéma de `data/ecole3.sql` est l'export phpMyAdmin de la base `ecole3` (MySQL 8, avec clés étrangères
    entre `chambre`, `eleve`, `livre` et `inscrit`). Si tu as déjà cette base avec tes données (par exemple dans MAMP), **ne l'exécute pas** :
-   il supprime et recrée les 5 tables. Sinon : phpMyAdmin > Importer, ou `mysql -u root -p < data/ecole3.sql`.
+   il supprime et recrée les tables : exécute plutôt `data/cascade.sql` puis `data/evolutions.sql`, qui ajoutent les clés
+   étrangères et la table `emprunt` en **conservant les données** (relançables sans risque).
+   Sinon : phpMyAdmin > Importer, ou `mysql -u root -p < data/ecole3.sql`.
    Ensuite, **dans tous les cas**, créer la table des comptes : `mysql -u root -p ecole3 < data/utilisateur.sql`
    (ce script ne touche pas aux autres tables, il peut être relancé sans risque).
 2. **Connexion** : `src/com/crea/jee/utils/DBAction.java` utilise par défaut `localhost:3306`, base `ecole3`, utilisateur `root`,
@@ -173,6 +176,34 @@ La liste des élèves (`idaction=getallEleves`) accepte des paramètres facultat
   dans une **liste blanche** (`EleveDAO.COLONNES_TRI`), toute autre valeur est ignorée (pas d'injection SQL).
 - « Fiche n° » ouvre directement la fiche d'un élève à partir de son numéro.
 
+## Associations depuis la fiche de l'élève, historique des emprunts
+
+La fiche d'un élève (`getelevebynum`) regroupe tout ce qui le concerne ; l'administrateur y fait les associations
+sans passer par les autres écrans (formulaires `POST`, puis redirection vers la fiche avec un message) :
+
+| Bloc | Action | `idaction` | Règle vérifiée (sinon message d'erreur, rien n'est modifié) |
+|---|---|---|---|
+| Chambre | attribuer / changer / libérer | `updateChambreEleve` (`numelev`, `nochambre`, vide = libérer) | la chambre existe et est libre ; l'ancienne chambre est libérée |
+| Livres | prêter un livre disponible | `addEmprunt` (`cotelivre`, `numelev`) | le livre existe et n'est pas déjà emprunté ; l'élève existe |
+| Livres | rendre | `updateRetourLivre` (`cotelivre`) | le livre est bien emprunté |
+| UV | inscrire / désinscrire, noter | `addInscription`, `deleteInscription`, `formupdatenote` | pas de double inscription |
+
+Le paramètre `retour=eleve` ramène à la fiche de l'élève ; sans lui, à la fiche du livre ou à la liste.
+La fiche d'un livre propose aussi « Prêter à » et « Enregistrer le retour ». Un utilisateur simple voit les fiches
+sans ces formulaires (et le contrôleur refuse ces actions : 403).
+
+**Historique** : la table `livre` ne garde que l'emprunt en cours ; chaque prêt et chaque retour sont enregistrés dans la
+table `emprunt` (`EmpruntDAO`, date de prêt, date de retour, `NULL` = en cours). La fiche d'un livre affiche tous ses
+emprunteurs successifs, la fiche d'un élève tous les livres qu'il a empruntés.
+
+- Prêt, retour et changement d'emprunteur (aussi via *Modifier* un livre) passent tous par la même méthode
+  `LivreMetier.changerEmprunteur`, dans une **transaction** : la ligne `livre` et l'historique restent cohérents.
+- **Accès concurrents** : la ligne du livre, de la chambre ou de l'UV est verrouillée (`SELECT … FOR UPDATE`) avant la
+  vérification. Deux administrateurs qui prêtent le même livre au même instant : le second attend, puis reçoit
+  « déjà emprunté ». Une règle non respectée lève une `RegleMetierException` : `rollback` et message à l'écran.
+- Élève supprimé : ses emprunts en cours sont clôturés et l'historique est conservé (« élève supprimé ») ;
+  livre supprimé : son historique aussi (`ON DELETE CASCADE`).
+
 ## Mises à jour en cascade, transactions et intégrité
 
 Le projet utilise JDBC (pas JPA) : l'équivalent des `CascadeType` de JPA est configuré **dans la base**,
@@ -187,14 +218,19 @@ sur les clés étrangères. La cohérence est garantie à trois niveaux.
 | `livre.num` | `eleve.num` | CASCADE | SET NULL | élève supprimé → livre rendu |
 | `chambre.num` | `eleve.num` | CASCADE | SET NULL | élève supprimé → chambre libérée |
 | `eleve.no` | `chambre.no` | CASCADE | SET NULL | chambre supprimée → élève sans chambre |
+| `emprunt.cote` | `livre.cote` | CASCADE | CASCADE | livre supprimé → son historique aussi |
+| `emprunt.num` | `eleve.num` | CASCADE | SET NULL | élève supprimé → l'historique est gardé, sans élève |
 
 Une inscription n'existe pas sans élève ni sans UV (`CASCADE`, équivalent de `orphanRemoval`) ; un livre ou
 une chambre existent sans élève (`SET NULL`). `ON UPDATE CASCADE` : **changer le numéro d'un élève** (formulaire
 *Modifier* ; le champ Numéro est modifiable) met à jour sa chambre, ses livres et ses inscriptions.
-Le déclencheur `eleve_avant_suppression` remet aussi à `NULL` la date de prêt des livres rendus.
+Le déclencheur `eleve_avant_suppression` remet aussi à `NULL` la date de prêt des livres rendus, et
+`eleve_avant_suppression_emprunts` clôture ses emprunts en cours dans l'historique (même si l'élève est supprimé
+directement en SQL, sans passer par l'application).
 
 **2. Application : transactions** (`Metier.enTransaction`). Les opérations en plusieurs requêtes
-(supprimer un élève ou une UV, ajouter/modifier/supprimer une chambre, changer de numéro, modifier un livre)
+(supprimer un élève ou une UV, ajouter/modifier/supprimer une chambre, changer de numéro, modifier un livre,
+prêter/rendre un livre, attribuer une chambre, inscrire un élève)
 sont exécutées en **une seule transaction** : `setAutoCommit(false)`, puis `commit()` si tout réussit,
 `rollback()` sinon. La base ne reste jamais « à moitié modifiée ».
 
@@ -225,9 +261,9 @@ navigateur ◀── eleves.jsp (vue) ◀── forward ◀───────
 
 | Rubrique | Actions (`idaction`) |
 |---|---|
-| Élèves | `getallEleves` (+ `q`, `chambre`, `tri`, `ordre`), `getelevebynum`, `getelevesbynom`, `formaddeleve`, `addEleve`, `formupdateeleve`, `updateEleve`, `deleteEleve` |
+| Élèves | `getallEleves` (+ `q`, `chambre`, `tri`, `ordre`), `getelevebynum`, `getelevesbynom`, `formaddeleve`, `addEleve`, `formupdateeleve`, `updateEleve`, `deleteEleve`, `updateChambreEleve` |
 | Chambres | `getallChambres`, `getchambreslibres`, `getchambrebyno`, `formaddchambre`, `addChambre`, `formupdatechambre`, `updateChambre`, `deleteChambre` |
-| Livres | `getallLivres`, `getlivresdispo`, `getlivresbyeleve`, `getlivrebycote`, `formaddlivre`, `addLivre`, `formupdatelivre`, `updateLivre`, `deleteLivre` |
+| Livres | `getallLivres`, `getlivresdispo`, `getlivresbyeleve`, `getlivrebycote`, `formaddlivre`, `addLivre`, `formupdatelivre`, `updateLivre`, `deleteLivre`, `addEmprunt`, `updateRetourLivre` |
 | UV | `getallUvs`, `getuvbycode`, `getuvsbynbh`, `formadduv`, `addUv`, `formupdateuv`, `updateUv`, `deleteUv` |
 | Inscriptions | `getallInscriptions`, `getinscriptionsbyeleve`, `getinscriptionsbyuv`, `formaddinscription`, `addInscription`, `formupdatenote`, `updateNote`, `deleteInscription` |
 | Administration | `admintableaudebord`, `admincomptes`, `addCompte`, `updateRoleCompte`, `updateMotDePasseCompte`, `deleteCompte` |
