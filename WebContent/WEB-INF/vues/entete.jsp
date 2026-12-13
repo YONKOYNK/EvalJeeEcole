@@ -10,6 +10,8 @@
 <body>
 <header>
 	<a class="logo" href="${pageContext.request.contextPath}/index.jsp">Gestion de l'école</a>
+	<%-- le menu n'apparaît qu'une fois connecté (l'utilisateur est rangé en session par ConnexionControleur) --%>
+	<c:if test="${not empty sessionScope.utilisateur}">
 	<nav>
 		<app:lien idaction="getallEleves" libelle="Élèves" classe="menu" />
 		<app:lien idaction="getallChambres" libelle="Chambres" classe="menu" />
@@ -17,6 +19,14 @@
 		<app:lien idaction="getallUvs" libelle="UV" classe="menu" />
 		<app:lien idaction="getallInscriptions" libelle="Inscriptions" classe="menu" />
 	</nav>
+	<div class="compte">
+		<span><c:out value="${sessionScope.utilisateur.login}" />
+			<span class="etiquette role"><c:out value="${sessionScope.utilisateur.libelleRole}" /></span></span>
+		<form method="post" action="${pageContext.request.contextPath}/deconnexion" class="enligne">
+			<button type="submit" class="bouton bouton-clair">Se déconnecter</button>
+		</form>
+	</div>
+	</c:if>
 </header>
 <main>
 <%-- messages placés par la couche métier : "message" (succès) et "erreur" --%>

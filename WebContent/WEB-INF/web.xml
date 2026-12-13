@@ -5,12 +5,23 @@
 	id="WebApp_ID" version="4.0">
 	<display-name>EcoleJEE</display-name>
 
+	<!-- Langue des dates affichées avec <fmt:formatDate> (même si le navigateur n'en envoie pas) -->
+	<context-param>
+		<param-name>javax.servlet.jsp.jstl.fmt.locale</param-name>
+		<param-value>fr_FR</param-value>
+	</context-param>
+
 	<welcome-file-list>
 		<welcome-file>index.jsp</welcome-file>
 	</welcome-file-list>
 
-	<!-- Pas de ";jsessionid=..." dans les adresses des liens : la session passe uniquement par cookie -->
+	<!-- Session : expire après 30 minutes d'inactivité. Le cookie JSESSIONID est HttpOnly (illisible en JavaScript).
+	     Pas de ";jsessionid=..." dans les adresses des liens : la session passe uniquement par cookie. -->
 	<session-config>
+		<session-timeout>30</session-timeout>
+		<cookie-config>
+			<http-only>true</http-only>
+		</cookie-config>
 		<tracking-mode>COOKIE</tracking-mode>
 	</session-config>
 
