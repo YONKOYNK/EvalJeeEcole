@@ -149,8 +149,10 @@ public class UvMetier extends Metier {
 				erreur(request, "Cette UV est introuvable.");
 				return liste(request);
 			}
-			dao.updateNbh(code, nbh);
-			dao.updateCoord(code, coord);
+			enTransaction(() -> {
+				dao.updateNbh(code, nbh);
+				dao.updateCoord(code, coord);
+			});
 			succes(request, "L'UV " + code + " a bien été modifiée.");
 			return fiche(request, code);
 		} finally {
@@ -170,16 +172,15 @@ public class UvMetier extends Metier {
 				erreur(request, "Cette UV est introuvable.");
 				return liste(request);
 			}
-			InscritDAO inscritDAO = new InscritDAO();
-			for (Inscrit inscrit : inscritDAO.getInscriptionsByUv(code)) {
-				inscritDAO.deleteInscription(inscrit.getNum(), code);
-			}
-			dao.deleteUv(code);
-			if (dao.getUvByCode(code) != null) {
-				erreur(request, "La suppression a échoué (voir la console du serveur).");
-			} else {
-				succes(request, "L'UV a bien été supprimée.");
-			}
+			// les inscriptions puis l'UV : une seule transaction
+			enTransaction(() -> {
+				InscritDAO inscritDAO = new InscritDAO();
+				for (Inscrit inscrit : inscritDAO.getInscriptionsByUv(code)) {
+					inscritDAO.deleteInscription(inscrit.getNum(), code);
+				}
+				dao.deleteUv(code);
+			});
+			succes(request, "L'UV et ses inscriptions ont bien été supprimées.");
 			return liste(request);
 		} finally {
 			fermer();

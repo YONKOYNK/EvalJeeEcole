@@ -139,18 +139,28 @@ public class EleveMetier extends Metier {
 		}
 	}
 
-	/** Modifie le nom, l'âge et l'adresse de l'élève {@code numelev}. */
+	/**
+	 * Modifie l'élève {@code numelev} : nom, âge, adresse et, si {@code nouveaunum} est différent, son numéro.
+	 * <p>
+	 * Changer le numéro montre la <b>propagation des mises à jour</b> : grâce aux clés étrangères
+	 * {@code ON UPDATE CASCADE}, MySQL reporte le nouveau numéro sur la chambre ({@code chambre.num}),
+	 * les livres empruntés ({@code livre.num}) et les inscriptions ({@code inscrit.num}) de l'élève.
+	 * Les deux requêtes (numéro, puis nom/âge/adresse) forment une seule transaction.
+	 */
 	public static String processUpdate(HttpServletRequest request) {
 		String num = Saisie.texte(request.getParameter("numelev"));
+		String nouveauSaisi = Saisie.texte(request.getParameter("nouveaunum"));
+		String nouveauNum = nouveauSaisi == null ? num : nouveauSaisi;
 		String nom = Saisie.texte(request.getParameter("nomelev"));
 		String adresse = Saisie.texte(request.getParameter("adresselev"));
 		String ageTexte = Saisie.texte(request.getParameter("agelev"));
 		Integer age = Saisie.entier(ageTexte);
 
-		Eleve saisi = new Eleve(num, null, nom, age, adresse);
+		Eleve saisi = new Eleve(nouveauNum, null, nom, age, adresse);
 		request.setAttribute("eleve", saisi);
+		request.setAttribute("ancienNum", num);
 
-		String probleme = verifier(num, nom, adresse, ageTexte, age);
+		String probleme = verifier(nouveauNum, nom, adresse, ageTexte, age);
 		if (probleme != null) {
 			erreur(request, probleme);
 			return PAGE_FORMULAIRE;
@@ -160,13 +170,30 @@ public class EleveMetier extends Metier {
 		}
 		try {
 			EleveDAO dao = new EleveDAO();
-			if (dao.getEleveByNum(num) == null) {
+			if (num == null || dao.getEleveByNum(num) == null) {
 				erreur(request, "Cet élève est introuvable.");
 				return listeApresMessage(request);
 			}
-			dao.updateEleve(saisi);
-			succes(request, "L'élève " + nom + " a bien été modifié.");
-			return afficherFiche(request, num);
+			boolean numeroChange = !nouveauNum.equals(num);
+			Eleve existant = numeroChange ? dao.getEleveByNum(nouveauNum) : null;
+			// (comparaison exacte : changer seulement la casse, « abc » en « ABC », reste autorisé)
+			if (existant != null && !existant.getNum().equals(num)) {
+				erreur(request, "Le numéro « " + nouveauNum + " » est déjà utilisé par un autre élève.");
+				return PAGE_FORMULAIRE;
+			}
+			enTransaction(() -> {
+				if (numeroChange) {
+					dao.updateNum(num, nouveauNum); // ON UPDATE CASCADE : chambre, livres, inscriptions suivent
+				}
+				dao.updateEleve(saisi);
+			});
+			if (numeroChange) {
+				succes(request, "L'élève " + nom + " a bien été modifié. Son numéro est passé de « " + num + " » à « "
+						+ nouveauNum + " » : sa chambre, ses livres et ses inscriptions ont suivi automatiquement.");
+			} else {
+				succes(request, "L'élève " + nom + " a bien été modifié.");
+			}
+			return afficherFiche(request, nouveauNum);
 		} finally {
 			fermer();
 		}
@@ -175,6 +202,10 @@ public class EleveMetier extends Metier {
 	/**
 	 * Supprime l'élève {@code numelev}. Avant de le supprimer, on libère sa chambre,
 	 * on rend ses livres et on supprime ses inscriptions, pour ne laisser aucune donnée orpheline.
+	 * <p>
+	 * Les quatre étapes forment <b>une seule transaction</b> : si l'une échoue, rien n'est supprimé.
+	 * La base applique de toute façon les mêmes règles (clés étrangères {@code ON DELETE CASCADE / SET NULL}
+	 * et déclencheur, voir {@code data/cascade.sql}), même pour une suppression faite hors de l'application.
 	 */
 	public static String processDelete(HttpServletRequest request) {
 		if (!ouvrir(request)) {
@@ -188,30 +219,27 @@ public class EleveMetier extends Metier {
 				return listeApresMessage(request);
 			}
 
-			// 1. libérer la chambre
-			ChambreDAO chambreDAO = new ChambreDAO();
-			Chambre chambre = chambreDAO.getChambreByOccupant(num);
-			if (chambre != null) {
-				chambreDAO.updateOccupant(chambre.getNo(), null);
-			}
-			// 2. rendre les livres empruntés
-			LivreDAO livreDAO = new LivreDAO();
-			for (Livre livre : livreDAO.getLivresPretes(num)) {
-				livreDAO.updatePret(livre.getCote(), null, null);
-			}
-			// 3. supprimer les inscriptions
-			InscritDAO inscritDAO = new InscritDAO();
-			for (Inscrit inscrit : inscritDAO.getInscriptionsByEleve(num)) {
-				inscritDAO.deleteInscription(num, inscrit.getCode());
-			}
-			// 4. supprimer l'élève
-			eleveDAO.deleteEleve(num);
-
-			if (eleveDAO.getEleveByNum(num) != null) {
-				erreur(request, "La suppression a échoué (voir la console du serveur).");
-			} else {
-				succes(request, "L'élève a bien été supprimé.");
-			}
+			enTransaction(() -> {
+				// 1. libérer la chambre
+				ChambreDAO chambreDAO = new ChambreDAO();
+				Chambre chambre = chambreDAO.getChambreByOccupant(num);
+				if (chambre != null) {
+					chambreDAO.updateOccupant(chambre.getNo(), null);
+				}
+				// 2. rendre les livres empruntés
+				LivreDAO livreDAO = new LivreDAO();
+				for (Livre livre : livreDAO.getLivresPretes(num)) {
+					livreDAO.updatePret(livre.getCote(), null, null);
+				}
+				// 3. supprimer les inscriptions
+				InscritDAO inscritDAO = new InscritDAO();
+				for (Inscrit inscrit : inscritDAO.getInscriptionsByEleve(num)) {
+					inscritDAO.deleteInscription(num, inscrit.getCode());
+				}
+				// 4. supprimer l'élève
+				eleveDAO.deleteEleve(num);
+			});
+			succes(request, "L'élève a bien été supprimé (chambre libérée, livres rendus, inscriptions supprimées).");
 			return listeApresMessage(request);
 		} finally {
 			fermer();

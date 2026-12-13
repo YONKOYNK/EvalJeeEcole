@@ -102,13 +102,13 @@ public class ChambreMetier extends Metier {
 			if (probleme != null) {
 				return formulaireAvecErreur(request, probleme);
 			}
-			dao.addChambre(new Chambre(no, occupant, prix));
-			if (dao.getChambreByNo(no) == null) {
-				return formulaireAvecErreur(request, "L'ajout a échoué (voir la console du serveur).");
-			}
-			if (occupant != null) {
-				new EleveDAO().updateChambre(occupant, no);
-			}
+			// la chambre et l'élève qui l'occupe sont enregistrés ensemble (transaction)
+			enTransaction(() -> {
+				dao.addChambre(new Chambre(no, occupant, prix));
+				if (occupant != null) {
+					new EleveDAO().updateChambre(occupant, no);
+				}
+			});
 			request.removeAttribute("modeAjout");
 			succes(request, "La chambre n° " + no + " a bien été ajoutée.");
 			return fiche(request, no);
@@ -162,16 +162,19 @@ public class ChambreMetier extends Metier {
 				return formulaireAvecErreur(request, probleme);
 			}
 
-			dao.updatePrix(no, prix);
-			dao.updateOccupant(no, occupant);
-			// la colonne eleve.no suit : l'ancien occupant n'a plus de chambre, le nouveau reçoit celle-ci
-			EleveDAO eleveDAO = new EleveDAO();
-			if (ancienne.getNum() != null && !ancienne.getNum().equals(occupant)) {
-				eleveDAO.updateChambre(ancienne.getNum(), null);
-			}
-			if (occupant != null) {
-				eleveDAO.updateChambre(occupant, no);
-			}
+			// les quatre mises à jour forment une seule transaction
+			enTransaction(() -> {
+				dao.updatePrix(no, prix);
+				dao.updateOccupant(no, occupant);
+				// la colonne eleve.no suit : l'ancien occupant n'a plus de chambre, le nouveau reçoit celle-ci
+				EleveDAO eleveDAO = new EleveDAO();
+				if (ancienne.getNum() != null && !ancienne.getNum().equals(occupant)) {
+					eleveDAO.updateChambre(ancienne.getNum(), null);
+				}
+				if (occupant != null) {
+					eleveDAO.updateChambre(occupant, no);
+				}
+			});
 			succes(request, "La chambre n° " + no + " a bien été modifiée.");
 			return fiche(request, no);
 		} finally {
@@ -192,15 +195,13 @@ public class ChambreMetier extends Metier {
 				erreur(request, "Cette chambre est introuvable.");
 				return liste(request);
 			}
-			if (chambre.getNum() != null) {
-				new EleveDAO().updateChambre(chambre.getNum(), null);
-			}
-			dao.deleteChambre(no);
-			if (dao.getChambreByNo(no) != null) {
-				erreur(request, "La suppression a échoué (voir la console du serveur).");
-			} else {
-				succes(request, "La chambre n° " + no + " a bien été supprimée.");
-			}
+			enTransaction(() -> {
+				if (chambre.getNum() != null) {
+					new EleveDAO().updateChambre(chambre.getNum(), null);
+				}
+				dao.deleteChambre(no);
+			});
+			succes(request, "La chambre n° " + no + " a bien été supprimée.");
 			return liste(request);
 		} finally {
 			fermer();

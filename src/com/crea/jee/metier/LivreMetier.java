@@ -178,14 +178,17 @@ public class LivreMetier extends Metier {
 				return PAGE_FORMULAIRE;
 			}
 
-			dao.updateTitre(cote, titre);
 			String ancienEmprunteur = ancien.getNum();
 			boolean inchange = emprunteur == null ? ancienEmprunteur == null : emprunteur.equals(ancienEmprunteur);
-			if (!inchange) {
-				// nouvel emprunt : date du jour ; retour : plus de date
-				Date datePret = emprunteur == null ? null : new Date(System.currentTimeMillis());
-				dao.updatePret(cote, emprunteur, datePret);
-			}
+			// titre et emprunt enregistrés ensemble (transaction)
+			enTransaction(() -> {
+				dao.updateTitre(cote, titre);
+				if (!inchange) {
+					// nouvel emprunt : date du jour ; retour : plus de date
+					Date datePret = emprunteur == null ? null : new Date(System.currentTimeMillis());
+					dao.updatePret(cote, emprunteur, datePret);
+				}
+			});
 			succes(request, "Le livre « " + titre + " » a bien été modifié.");
 			return fiche(request, cote);
 		} finally {

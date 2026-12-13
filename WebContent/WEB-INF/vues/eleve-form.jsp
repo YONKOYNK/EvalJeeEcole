@@ -2,7 +2,7 @@
 <jsp:include page="/WEB-INF/vues/entete.jsp" />
 <c:choose>
 	<c:when test="${modeAjout}"><h1>Nouvel élève</h1></c:when>
-	<c:otherwise><h1>Modifier l'élève <c:out value="${eleve.num}" /></h1></c:otherwise>
+	<c:otherwise><h1>Modifier l'élève <c:out value="${empty ancienNum ? eleve.num : ancienNum}" /></h1></c:otherwise>
 </c:choose>
 
 <form method="post" action="${pageContext.request.contextPath}/ControleurPrincipal" class="formulaire">
@@ -13,8 +13,10 @@
 		</c:when>
 		<c:otherwise>
 			<input type="hidden" name="idaction" value="updateEleve" />
-			<input type="hidden" name="numelev" value="<c:out value='${eleve.num}'/>" />
-			<p class="info">Numéro : <strong><c:out value="${eleve.num}" /></strong> (non modifiable)</p>
+			<%-- numéro actuel (identifie l'élève) ; après une erreur de saisie, eleve.num contient le nouveau numéro tapé --%>
+			<input type="hidden" name="numelev" value="<c:out value='${empty ancienNum ? eleve.num : ancienNum}'/>" />
+			<label>Numéro * <input type="text" name="nouveaunum" maxlength="100" value="<c:out value='${eleve.num}'/>" required /></label>
+			<p class="info">Changer le numéro met aussi à jour sa chambre, ses livres et ses inscriptions (mise à jour en cascade).</p>
 		</c:otherwise>
 	</c:choose>
 	<label>Nom * <input type="text" name="nomelev" maxlength="50" value="<c:out value='${eleve.nom}'/>" required /></label>

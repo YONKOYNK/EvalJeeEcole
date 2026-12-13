@@ -1,7 +1,11 @@
 package com.crea.jee.metier;
 
+import java.sql.Connection;
+import java.sql.SQLException;
+
 import javax.servlet.http.HttpServletRequest;
 
+import com.crea.jee.dao.DAOException;
 import com.crea.jee.utils.DBAction;
 
 /**
@@ -33,6 +37,50 @@ public class Metier {
 			return false;
 		}
 		return true;
+	}
+
+	/** Une suite de requêtes à exécuter en bloc (voir {@link #enTransaction}). */
+	@FunctionalInterface
+	protected interface Operation {
+		/** Exécute les requêtes ; une {@link DAOException} annule toute l'opération. */
+		void executer();
+	}
+
+	/**
+	 * Exécute plusieurs requêtes comme <b>une seule transaction</b> : soit elles réussissent toutes
+	 * ({@code commit}), soit aucune n'est enregistrée ({@code rollback}).
+	 * <p>
+	 * Exemple : supprimer un élève = libérer sa chambre + rendre ses livres + supprimer ses inscriptions
+	 * + supprimer l'élève. Si la dernière requête échoue, les trois premières sont annulées :
+	 * la base ne reste jamais dans un état « à moitié supprimé ».
+	 * La connexion doit être ouverte ({@link #ouvrir}).
+	 *
+	 * @param operation les requêtes à exécuter
+	 * @throws DAOException si une requête a échoué (la transaction a alors été annulée)
+	 */
+	protected static void enTransaction(Operation operation) {
+		Connection connexion = DBAction.getCon();
+		try {
+			connexion.setAutoCommit(false); // début de la transaction
+			operation.executer();
+			connexion.commit();             // tout a réussi : on enregistre
+		} catch (SQLException | RuntimeException e) {
+			try {
+				connexion.rollback();       // une requête a échoué : on annule tout
+			} catch (SQLException annulation) {
+				e.addSuppressed(annulation);
+			}
+			if (e instanceof RuntimeException r) {
+				throw r;
+			}
+			throw new DAOException(e);
+		} finally {
+			try {
+				connexion.setAutoCommit(true);
+			} catch (SQLException ignoree) {
+				// la connexion est fermée juste après par fermer()
+			}
+		}
 	}
 
 	/** Ferme la connexion de la requête en cours (à appeler dans un bloc {@code finally}). */
