@@ -103,7 +103,7 @@ public class UvMetier extends Metier {
 			}
 			request.removeAttribute("modeAjout");
 			succes(request, "L'UV " + code + " a bien été ajoutée.");
-			return fiche(request, code);
+			return rediriger("getuvbycode", "codeuv", code);
 		} finally {
 			fermer();
 		}
@@ -154,7 +154,7 @@ public class UvMetier extends Metier {
 				dao.updateCoord(code, coord);
 			});
 			succes(request, "L'UV " + code + " a bien été modifiée.");
-			return fiche(request, code);
+			return rediriger("getuvbycode", "codeuv", code);
 		} finally {
 			fermer();
 		}
@@ -181,7 +181,7 @@ public class UvMetier extends Metier {
 				dao.deleteUv(code);
 			});
 			succes(request, "L'UV et ses inscriptions ont bien été supprimées.");
-			return liste(request);
+			return rediriger("getallUvs");
 		} finally {
 			fermer();
 		}

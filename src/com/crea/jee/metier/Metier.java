@@ -1,5 +1,7 @@
 package com.crea.jee.metier;
 
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.sql.Connection;
 import java.sql.SQLException;
 
@@ -21,7 +23,37 @@ public class Metier {
 	/** Page affichée quand la base de données ne répond pas ou que l'action est inconnue. */
 	public static final String PAGE_ERREUR = VUES + "erreur.jsp";
 
+	/**
+	 * Préfixe d'une réponse « redirection » : une méthode métier peut renvoyer {@code redirect:idaction=...}
+	 * à la place d'un chemin de JSP (voir {@link #rediriger}).
+	 */
+	public static final String REDIRECTION = "redirect:";
+
 	protected Metier() {
+	}
+
+	/**
+	 * Demande au contrôleur une <b>redirection</b> vers une page de consultation (modèle Post / Redirect / Get).
+	 * <p>
+	 * Après un ajout, une modification ou une suppression réussis (requête POST), on ne renvoie pas la page
+	 * directement : le navigateur est redirigé (HTTP 303) vers une adresse GET, par exemple la fiche de l'élève.
+	 * Actualiser la page (F5) ou revenir en arrière ne renvoie donc jamais le formulaire une deuxième fois.
+	 * Le message de succès est transmis à la page suivante par la session (« message flash »).
+	 *
+	 * @param idaction      action de consultation à afficher ensuite (ex. {@code getelevebynum})
+	 * @param nomsEtValeurs paramètres de cette action, par paires : nom1, valeur1, nom2, valeur2…
+	 * @return la réponse à renvoyer au contrôleur
+	 */
+	protected static String rediriger(String idaction, String... nomsEtValeurs) {
+		StringBuilder adresse = new StringBuilder(REDIRECTION).append("idaction=").append(encoder(idaction));
+		for (int i = 0; i + 1 < nomsEtValeurs.length; i += 2) {
+			adresse.append('&').append(encoder(nomsEtValeurs[i])).append('=').append(encoder(nomsEtValeurs[i + 1]));
+		}
+		return adresse.toString();
+	}
+
+	private static String encoder(String valeur) {
+		return URLEncoder.encode(valeur, StandardCharsets.UTF_8);
 	}
 
 	/**

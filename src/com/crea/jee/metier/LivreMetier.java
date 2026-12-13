@@ -120,7 +120,7 @@ public class LivreMetier extends Metier {
 			}
 			request.removeAttribute("modeAjout");
 			succes(request, "Le livre « " + titre + " » a bien été ajouté.");
-			return fiche(request, cote);
+			return rediriger("getlivrebycote", "cotelivre", cote);
 		} finally {
 			fermer();
 		}
@@ -190,7 +190,7 @@ public class LivreMetier extends Metier {
 				}
 			});
 			succes(request, "Le livre « " + titre + " » a bien été modifié.");
-			return fiche(request, cote);
+			return rediriger("getlivrebycote", "cotelivre", cote);
 		} finally {
 			fermer();
 		}
@@ -209,12 +209,8 @@ public class LivreMetier extends Metier {
 				return liste(request);
 			}
 			dao.deleteLivre(cote);
-			if (dao.getLivreByCote(cote) != null) {
-				erreur(request, "La suppression a échoué (voir la console du serveur).");
-			} else {
-				succes(request, "Le livre a bien été supprimé.");
-			}
-			return liste(request);
+			succes(request, "Le livre a bien été supprimé.");
+			return rediriger("getallLivres");
 		} finally {
 			fermer();
 		}

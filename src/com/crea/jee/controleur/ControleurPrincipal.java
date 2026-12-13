@@ -29,7 +29,10 @@ import com.crea.jee.models.Utilisateur;
  * <p>
  * Toutes les pages passent par lui : il lit le paramètre {@code idaction}, vérifie les droits,
  * appelle la méthode métier associée dans la table {@link #ACTIONS}, puis transmet la requête
- * à la page JSP renvoyée (la vue).
+ * à la page JSP renvoyée (la vue) avec un <b>forward</b>.
+ * <p>
+ * Après une modification réussie (POST), la méthode métier demande au contraire une <b>redirection</b>
+ * ({@code Metier.rediriger}) : modèle Post / Redirect / Get, pas de double soumission avec F5.
  * <ul>
  *   <li>Modèle : packages {@code models} et {@code dao} ;</li>
  *   <li>Vue : pages JSP dans {@code WEB-INF/vues} ;</li>
@@ -102,6 +105,10 @@ public class ControleurPrincipal extends HttpServlet {
 			entry("updateMotDePasseCompte", AdminMetier::processUpdateMotDePasse),
 			entry("deleteCompte", AdminMetier::processDeleteCompte));
 
+	// messages gardés en session le temps d'une redirection (« messages flash »)
+	private static final String FLASH_MESSAGE = "flashMessage";
+	private static final String FLASH_ERREUR = "flashErreur";
+
 	@Override
 	protected void doGet(HttpServletRequest request, HttpServletResponse response)
 			throws ServletException, IOException {
@@ -121,6 +128,8 @@ public class ControleurPrincipal extends HttpServlet {
 			throws ServletException, IOException {
 		// les accents des formulaires (POST) doivent être lus en UTF-8
 		request.setCharacterEncoding("UTF-8");
+		// message laissé par l'action précédente avant sa redirection : affiché une seule fois
+		lireMessagesFlash(request);
 
 		String idaction = request.getParameter("idaction");
 		Action action = idaction == null ? null : ACTIONS.get(idaction);
@@ -154,9 +163,50 @@ public class ControleurPrincipal extends HttpServlet {
 			}
 		}
 
-		// Transmission de la requête (avec ses attributs) à la vue JSP
+		// Post / Redirect / Get : après une modification réussie, redirection vers une page de consultation
+		if (pagejsp.startsWith(Metier.REDIRECTION)) {
+			rediriger(request, response, pagejsp.substring(Metier.REDIRECTION.length()));
+			return;
+		}
+		// Sinon (consultation, ou formulaire réaffiché avec une erreur) : transmission de la requête à la vue JSP
 		RequestDispatcher dispatcher = request.getRequestDispatcher(pagejsp);
 		dispatcher.forward(request, response);
+	}
+
+	/**
+	 * Redirige le navigateur vers {@code ControleurPrincipal?<parametres>} avec le code HTTP 303 (« See Other » :
+	 * le navigateur refait une requête GET). Les messages de la requête sont gardés en session pour la page suivante.
+	 */
+	private static void rediriger(HttpServletRequest request, HttpServletResponse response, String parametres) {
+		HttpSession session = request.getSession();
+		Object message = request.getAttribute("message");
+		Object erreur = request.getAttribute("erreur");
+		if (message != null) {
+			session.setAttribute(FLASH_MESSAGE, message);
+		}
+		if (erreur != null) {
+			session.setAttribute(FLASH_ERREUR, erreur);
+		}
+		response.setStatus(HttpServletResponse.SC_SEE_OTHER);
+		response.setHeader("Location", request.getContextPath() + "/ControleurPrincipal?" + parametres);
+	}
+
+	// déplace les messages flash de la session vers la requête (ils disparaissent de la session)
+	private static void lireMessagesFlash(HttpServletRequest request) {
+		HttpSession session = request.getSession(false);
+		if (session == null) {
+			return;
+		}
+		Object message = session.getAttribute(FLASH_MESSAGE);
+		if (message != null) {
+			request.setAttribute("message", message);
+			session.removeAttribute(FLASH_MESSAGE);
+		}
+		Object erreur = session.getAttribute(FLASH_ERREUR);
+		if (erreur != null) {
+			request.setAttribute("erreur", erreur);
+			session.removeAttribute(FLASH_ERREUR);
+		}
 	}
 
 	// utilisateur connecté (le FiltreAuthentification garantit qu'il y en a un)

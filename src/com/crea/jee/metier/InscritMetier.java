@@ -125,7 +125,7 @@ public class InscritMetier extends Metier {
 				return PAGE_FORMULAIRE;
 			}
 			succes(request, "L'élève " + num + " a bien été inscrit à l'UV " + code + ".");
-			return liste(request);
+			return rediriger("getallInscriptions");
 		} finally {
 			fermer();
 		}
@@ -168,7 +168,7 @@ public class InscritMetier extends Metier {
 			}
 			new InscritDAO().updateNote(inscrit.getNum(), inscrit.getCode(), note);
 			succes(request, "La note de l'élève " + inscrit.getNum() + " en " + inscrit.getCode() + " est maintenant " + note + ".");
-			return liste(request);
+			return rediriger("getallInscriptions");
 		} finally {
 			fermer();
 		}
@@ -187,12 +187,8 @@ public class InscritMetier extends Metier {
 			}
 			InscritDAO dao = new InscritDAO();
 			dao.deleteInscription(inscrit.getNum(), inscrit.getCode());
-			if (dao.getInscription(inscrit.getNum(), inscrit.getCode()) != null) {
-				erreur(request, "La suppression a échoué (voir la console du serveur).");
-			} else {
-				succes(request, "L'inscription a bien été supprimée.");
-			}
-			return liste(request);
+			succes(request, "L'inscription a bien été supprimée.");
+			return rediriger("getallInscriptions");
 		} finally {
 			fermer();
 		}

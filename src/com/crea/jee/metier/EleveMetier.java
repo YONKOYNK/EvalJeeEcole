@@ -115,7 +115,7 @@ public class EleveMetier extends Metier {
 			}
 			request.removeAttribute("modeAjout");
 			succes(request, "L'élève " + nom + " a bien été ajouté.");
-			return afficherFiche(request, num);
+			return rediriger("getelevebynum", "numelev", num);
 		} finally {
 			fermer();
 		}
@@ -193,7 +193,7 @@ public class EleveMetier extends Metier {
 			} else {
 				succes(request, "L'élève " + nom + " a bien été modifié.");
 			}
-			return afficherFiche(request, nouveauNum);
+			return rediriger("getelevebynum", "numelev", nouveauNum);
 		} finally {
 			fermer();
 		}
@@ -240,7 +240,7 @@ public class EleveMetier extends Metier {
 				eleveDAO.deleteEleve(num);
 			});
 			succes(request, "L'élève a bien été supprimé (chambre libérée, livres rendus, inscriptions supprimées).");
-			return listeApresMessage(request);
+			return rediriger("getallEleves");
 		} finally {
 			fermer();
 		}

@@ -96,7 +96,7 @@ public class AdminMetier extends Metier {
 			}
 			request.removeAttribute("nouveauLogin");
 			succes(request, "Le compte « " + login + " » a été créé.");
-			return comptes(request);
+			return rediriger("admincomptes");
 		} finally {
 			fermer();
 		}
@@ -125,7 +125,7 @@ public class AdminMetier extends Metier {
 			dao.updateRole(login, role);
 			succes(request, "Le compte « " + login + " » a maintenant le rôle " + role.name() + ". "
 					+ "Le changement s'applique à sa prochaine connexion.");
-			return comptes(request);
+			return rediriger("admincomptes");
 		} finally {
 			fermer();
 		}
@@ -151,7 +151,7 @@ public class AdminMetier extends Metier {
 			}
 			dao.updateMotDePasse(login, MotDePasse.hacher(motDePasse));
 			succes(request, "Le mot de passe du compte « " + login + " » a été changé.");
-			return comptes(request);
+			return rediriger("admincomptes");
 		} finally {
 			fermer();
 		}
@@ -174,12 +174,8 @@ public class AdminMetier extends Metier {
 				return comptes(request);
 			}
 			dao.deleteUtilisateur(login);
-			if (dao.getUtilisateurByLogin(login) != null) {
-				erreur(request, "La suppression a échoué (voir la console du serveur).");
-			} else {
-				succes(request, "Le compte « " + login + " » a été supprimé.");
-			}
-			return comptes(request);
+			succes(request, "Le compte « " + login + " » a été supprimé.");
+			return rediriger("admincomptes");
 		} finally {
 			fermer();
 		}

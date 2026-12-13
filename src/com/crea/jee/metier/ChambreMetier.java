@@ -111,7 +111,7 @@ public class ChambreMetier extends Metier {
 			});
 			request.removeAttribute("modeAjout");
 			succes(request, "La chambre n° " + no + " a bien été ajoutée.");
-			return fiche(request, no);
+			return rediriger("getchambrebyno", "nochambre", String.valueOf(no));
 		} finally {
 			fermer();
 		}
@@ -176,7 +176,7 @@ public class ChambreMetier extends Metier {
 				}
 			});
 			succes(request, "La chambre n° " + no + " a bien été modifiée.");
-			return fiche(request, no);
+			return rediriger("getchambrebyno", "nochambre", String.valueOf(no));
 		} finally {
 			fermer();
 		}
@@ -202,7 +202,7 @@ public class ChambreMetier extends Metier {
 				dao.deleteChambre(no);
 			});
 			succes(request, "La chambre n° " + no + " a bien été supprimée.");
-			return liste(request);
+			return rediriger("getallChambres");
 		} finally {
 			fermer();
 		}
