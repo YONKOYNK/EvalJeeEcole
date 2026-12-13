@@ -155,6 +155,46 @@ changer le rôle, changer le mot de passe, supprimer. L'administrateur connecté
 ni supprimer son compte : il reste donc toujours au moins un administrateur. Un changement de rôle s'applique
 à la prochaine connexion du compte concerné.
 
+## Mises à jour en cascade, transactions et intégrité
+
+Le projet utilise JDBC (pas JPA) : l'équivalent des `CascadeType` de JPA est configuré **dans la base**,
+sur les clés étrangères. La cohérence est garantie à trois niveaux.
+
+**1. Base de données : clés étrangères** (`data/ecole3.sql` ; base déjà existante : `data/cascade.sql`)
+
+| Clé étrangère | Vers | ON UPDATE | ON DELETE | Effet |
+|---|---|---|---|---|
+| `inscrit.num` | `eleve.num` | CASCADE | CASCADE | élève supprimé → ses inscriptions aussi |
+| `inscrit.code` | `uv.code` | CASCADE | CASCADE | UV supprimée → ses inscriptions aussi |
+| `livre.num` | `eleve.num` | CASCADE | SET NULL | élève supprimé → livre rendu |
+| `chambre.num` | `eleve.num` | CASCADE | SET NULL | élève supprimé → chambre libérée |
+| `eleve.no` | `chambre.no` | CASCADE | SET NULL | chambre supprimée → élève sans chambre |
+
+Une inscription n'existe pas sans élève ni sans UV (`CASCADE`, équivalent de `orphanRemoval`) ; un livre ou
+une chambre existent sans élève (`SET NULL`). `ON UPDATE CASCADE` : **changer le numéro d'un élève** (formulaire
+*Modifier* ; le champ Numéro est modifiable) met à jour sa chambre, ses livres et ses inscriptions.
+Le déclencheur `eleve_avant_suppression` remet aussi à `NULL` la date de prêt des livres rendus.
+
+**2. Application : transactions** (`Metier.enTransaction`). Les opérations en plusieurs requêtes
+(supprimer un élève ou une UV, ajouter/modifier/supprimer une chambre, changer de numéro, modifier un livre)
+sont exécutées en **une seule transaction** : `setAutoCommit(false)`, puis `commit()` si tout réussit,
+`rollback()` sinon. La base ne reste jamais « à moitié modifiée ».
+
+**3. Erreurs** : les DAO ne se contentent plus d'afficher l'erreur SQL dans la console, ils lèvent une
+`DAOException`. Elle provoque le `rollback`, puis le contrôleur affiche « l'opération a été annulée » (HTTP 500)
+et écrit le détail dans le journal du serveur. Les erreurs 404 et 500 ont une page dédiée (`web.xml`).
+
+**Démonstration** (la base n'est pas modifiée, tout se termine par un `ROLLBACK`) :
+
+```
+mysql -u root -p --table ecole3 < data/demo-cascade.sql
+docker compose exec -T db sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" --table ecole3' < data/demo-cascade.sql
+```
+
+Le script crée un élève avec chambre, livre et inscriptions, change son numéro (tout suit), le supprime
+(chambre libérée, livre rendu, inscriptions supprimées), supprime une UV (ses inscriptions disparaissent),
+puis annule tout. Dans phpMyAdmin : onglet *SQL*, coller le contenu du fichier.
+
 ## Fonctionnement : le paramètre `idaction`
 
 Chaque lien ou formulaire envoie `idaction` au contrôleur, qui choisit la classe métier et la page à afficher :
@@ -181,13 +221,14 @@ Règles importantes :
 - Chaque requête ouvre sa propre connexion MySQL (`DBAction` utilise un `ThreadLocal`) et la ferme dans un `finally`.
 - Toutes les valeurs affichées passent par `<c:out>` (protection contre le XSS) ; toutes les requêtes SQL sont des `PreparedStatement`.
 - Validation côté serveur : champs obligatoires, doublons, longueurs, âge 1 à 120, prix > 0, note entre 0 et 20 (virgule acceptée).
-- Supprimer un élève libère sa chambre, rend ses livres et supprime ses inscriptions ; supprimer une UV supprime ses inscriptions.
+- Supprimer un élève libère sa chambre, rend ses livres et supprime ses inscriptions ; supprimer une UV supprime ses inscriptions
+  (dans une transaction, et garanti aussi par la base : voir « Mises à jour en cascade »).
 
 ## Ajouter une fonctionnalité (exemple)
 
 1. Ajouter la méthode SQL dans le DAO concerné (`dao/`).
 2. Ajouter une méthode `process...` dans la classe métier (`metier/`) qui remplit la requête (`request.setAttribute`) et renvoie la page.
-3. Ajouter un `else if (idaction.equals("..."))` dans `ControleurPrincipal`.
+3. Ajouter une ligne `entry("...", MaClasseMetier::processXxx)` dans la table `ACTIONS` de `ControleurPrincipal`.
 4. Créer ou compléter la JSP dans `WEB-INF/vues` et ajouter un lien `<app:lien idaction="..." libelle="..."/>`.
 
 ## Balises maison (`WEB-INF/tags`)
