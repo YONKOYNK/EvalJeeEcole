@@ -1,7 +1,8 @@
 -- Base de données du projet EcoleJEE : ecole3 (export phpMyAdmin de Sofiane, MySQL 8)
 -- Utilisation :  mysql -u root -p < data/ecole3.sql   (ou phpMyAdmin > Importer)
--- Attention : ce script SUPPRIME puis recrée les 5 tables de la base ecole3.
--- Base déjà existante (avec des données) : exécuter plutôt data/cascade.sql pour ajouter les règles de cascade.
+-- Attention : ce script SUPPRIME puis recrée les 6 tables de la base ecole3.
+-- Base déjà existante (avec des données) : exécuter plutôt data/cascade.sql puis data/evolutions.sql
+-- (règles de cascade, historique des emprunts) : les données sont conservées.
 
 SET NAMES utf8mb4;
 CREATE DATABASE IF NOT EXISTS `ecole3` DEFAULT CHARACTER SET utf8mb3;
@@ -9,6 +10,7 @@ USE `ecole3`;
 
 -- chambre et eleve se référencent mutuellement (clés étrangères) : on coupe la vérification pour les supprimer
 SET FOREIGN_KEY_CHECKS = 0;
+DROP TABLE IF EXISTS `emprunt`;
 DROP TABLE IF EXISTS `inscrit`;
 DROP TABLE IF EXISTS `livre`;
 DROP TABLE IF EXISTS `chambre`;
@@ -118,6 +120,25 @@ INSERT INTO `livre` (`cote`, `num`, `titre`, `datepret`) VALUES
 -- --------------------------------------------------------
 
 --
+-- Structure de la table `emprunt` : historique des emprunts de livres
+-- (livre.num / livre.datepret ne gardent que l'emprunt en cours ; ici, chaque prêt et son retour).
+-- date_retour NULL = emprunt en cours. Élève supprimé : num passe à NULL, la ligne reste dans l'historique du livre.
+--
+
+CREATE TABLE `emprunt` (
+  `id` int NOT NULL AUTO_INCREMENT COMMENT 'Identifiant de l''emprunt',
+  `cote` varchar(100) NOT NULL COMMENT 'Livre emprunté',
+  `num` varchar(100) DEFAULT NULL COMMENT 'Élève emprunteur (NULL si l''élève a été supprimé)',
+  `date_emprunt` datetime NOT NULL COMMENT 'Date et heure du prêt',
+  `date_retour` datetime DEFAULT NULL COMMENT 'Date et heure du retour (NULL = en cours)',
+  PRIMARY KEY (`id`),
+  KEY `emprunt_cote` (`cote`, `date_retour`),
+  KEY `emprunt_num` (`num`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3 COMMENT='Historique des emprunts de livres';
+
+-- --------------------------------------------------------
+
+--
 -- Structure de la table `uv`
 --
 
@@ -204,6 +225,14 @@ ALTER TABLE `inscrit`
 --
 ALTER TABLE `livre`
   ADD CONSTRAINT `livre_fk1` FOREIGN KEY (`num`) REFERENCES `eleve` (`num`) ON DELETE SET NULL ON UPDATE CASCADE;
+
+--
+-- Contraintes pour la table `emprunt`
+-- (livre supprimé : son historique aussi ; élève supprimé : l'emprunt reste, sans élève)
+--
+ALTER TABLE `emprunt`
+  ADD CONSTRAINT `emprunt_fk1` FOREIGN KEY (`cote`) REFERENCES `livre` (`cote`) ON DELETE CASCADE ON UPDATE CASCADE,
+  ADD CONSTRAINT `emprunt_fk2` FOREIGN KEY (`num`) REFERENCES `eleve` (`num`) ON DELETE SET NULL ON UPDATE CASCADE;
 COMMIT;
 
 --
@@ -214,6 +243,11 @@ COMMIT;
 DROP TRIGGER IF EXISTS `eleve_avant_suppression`;
 CREATE TRIGGER `eleve_avant_suppression` BEFORE DELETE ON `eleve` FOR EACH ROW
   UPDATE `livre` SET `num` = NULL, `datepret` = NULL WHERE `num` = OLD.`num`;
+
+-- et ses emprunts en cours sont clôturés dans l'historique (date de retour = maintenant)
+DROP TRIGGER IF EXISTS `eleve_avant_suppression_emprunts`;
+CREATE TRIGGER `eleve_avant_suppression_emprunts` BEFORE DELETE ON `eleve` FOR EACH ROW
+  UPDATE `emprunt` SET `date_retour` = NOW() WHERE `num` = OLD.`num` AND `date_retour` IS NULL;
 
 /*!40101 SET CHARACTER_SET_CLIENT=@OLD_CHARACTER_SET_CLIENT */;
 /*!40101 SET CHARACTER_SET_RESULTS=@OLD_CHARACTER_SET_RESULTS */;
