@@ -1,0 +1,52 @@
+# Lance l'application complète : base MySQL + application web Tomcat.
+#   docker compose up --build -d     -> démarre (première fois : construit l'image et crée la base)
+#   http://localhost:8080/EcoleJEE/  -> admin / admin123  ou  user / user123
+#   docker compose down              -> arrête (les données sont conservées dans le volume)
+#   docker compose down -v           -> arrête ET efface la base (elle sera recréée au prochain démarrage)
+#
+# Les mots de passe peuvent être changés dans un fichier .env (voir .env.example) sans modifier ce fichier.
+
+services:
+  db:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-rootsecret}
+      MYSQL_DATABASE: ecole3
+      # compte dédié à l'application (droits limités à la base ecole3, pas root)
+      MYSQL_USER: ${DB_USER:-ecole}
+      MYSQL_PASSWORD: ${DB_PASSWORD:-ecolesecret}
+      TZ: Europe/Paris
+    volumes:
+      # au tout premier démarrage, MySQL exécute ces scripts dans l'ordre alphabétique
+      - ./data/ecole3.sql:/docker-entrypoint-initdb.d/1-ecole3.sql:ro
+      - ./data/utilisateur.sql:/docker-entrypoint-initdb.d/2-utilisateur.sql:ro
+      - db-data:/var/lib/mysql
+    ports:
+      # accès depuis la machine (phpMyAdmin, MySQL Workbench…) sur le port 3307 pour ne pas gêner un MySQL local
+      - "${DB_PORT_HOTE:-3307}:3306"
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u root -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 20s
+
+  app:
+    build: .
+    image: ecolejee:latest
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy   # attend que MySQL réponde avant de démarrer Tomcat
+    environment:
+      DB_HOST: db                    # nom du service MySQL dans le réseau Docker
+      DB_PORT: 3306
+      DB_NAME: ecole3
+      DB_USER: ${DB_USER:-ecole}
+      DB_PASSWORD: ${DB_PASSWORD:-ecolesecret}
+    ports:
+      - "${APP_PORT:-8080}:8080"
+
+volumes:
+  db-data:
