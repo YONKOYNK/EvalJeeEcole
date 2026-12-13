@@ -4,6 +4,7 @@ import com.crea.jee.utils.DBAction;
 import java.sql.*;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 /**
  * DAO (Data Access Object) de la table "eleve".
@@ -99,18 +100,48 @@ public class EleveDAO {
     // --- Méthodes ajoutées pour la version web ---
 
     /**
-     * Recherche les élèves portant un nom donné.
-     * @param nom nom recherché
-     * @return la liste des élèves trouvés (vide s'il n'y en a pas)
+     * Colonnes autorisées pour le tri : nom affiché dans l'adresse de la page → colonne SQL.
+     * Un ORDER BY ne peut pas recevoir de paramètre « ? » : seule une valeur de cette liste blanche
+     * est recopiée dans la requête, ce qui empêche toute injection SQL par le paramètre de tri.
      */
-    public List<Eleve> getElevesByNom(String nom) {
+    public static final Map<String, String> COLONNES_TRI = Map.of(
+            "num", "num", "nom", "nom", "age", "age", "adresse", "adresse", "chambre", "no");
+
+    /**
+     * Recherche, filtre et trie les élèves.
+     * @param texte texte cherché dans le numéro, le nom ou l'adresse (recherche partielle, sans tenir compte
+     *              des majuscules ni des accents) ; null = pas de filtre
+     * @param avecChambre true = seulement les élèves logés, false = seulement ceux sans chambre, null = tous
+     * @param tri clé de {@link #COLONNES_TRI} (une valeur inconnue trie par nom)
+     * @param decroissant true pour trier du plus grand au plus petit
+     * @return les élèves trouvés ; les valeurs vides (âge, adresse, chambre) sont toujours en fin de liste
+     */
+    public List<Eleve> rechercherEleves(String texte, Boolean avecChambre, String tri, boolean decroissant) {
+        StringBuilder sql = new StringBuilder("SELECT * FROM eleve WHERE 1 = 1");
+        List<String> parametres = new ArrayList<>();
+        if (texte != null) {
+            sql.append(" AND (num LIKE ? ESCAPE '!' OR nom LIKE ? ESCAPE '!' OR adresse LIKE ? ESCAPE '!')");
+            String motif = "%" + echapperLike(texte) + "%";
+            parametres.add(motif); parametres.add(motif); parametres.add(motif);
+        }
+        if (avecChambre != null) sql.append(avecChambre ? " AND no IS NOT NULL" : " AND no IS NULL");
+        String colonne = COLONNES_TRI.getOrDefault(tri, "nom");
+        sql.append(" ORDER BY ").append(colonne).append(" IS NULL, ")      // valeurs vides à la fin
+           .append(colonne).append(decroissant ? " DESC" : " ASC").append(", num ASC");
+
         List<Eleve> list = new ArrayList<>();
-        try (PreparedStatement ps = conn.prepareStatement("SELECT * FROM eleve WHERE nom = ?")) {
-            ps.setString(1, nom);
-            ResultSet rs = ps.executeQuery();
-            while (rs.next()) list.add(extractEleve(rs));
+        try (PreparedStatement ps = conn.prepareStatement(sql.toString())) {
+            for (int i = 0; i < parametres.size(); i++) ps.setString(i + 1, parametres.get(i));
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) list.add(extractEleve(rs));
+            }
         } catch (SQLException ex) { throw new DAOException(ex); }
         return list;
+    }
+
+    // dans un LIKE, % et _ sont des jokers : on les protège pour chercher le caractère lui-même
+    private static String echapperLike(String texte) {
+        return texte.replace("!", "!!").replace("%", "!%").replace("_", "!_");
     }
 
     /**

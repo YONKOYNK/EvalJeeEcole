@@ -25,15 +25,21 @@ public class EleveMetier extends Metier {
 	private static final String PAGE_FORMULAIRE = VUES + "eleve-form.jsp";
 	private static final String PAGE_FICHE = VUES + "eleve-detail.jsp";
 
-	/** Affiche tous les élèves. */
+	/**
+	 * Affiche la liste des élèves, avec recherche, filtre et tri (paramètres facultatifs) :
+	 * <ul>
+	 *   <li>{@code q} : texte cherché dans le numéro, le nom ou l'adresse (recherche partielle) ;</li>
+	 *   <li>{@code chambre} : {@code avec} (élèves logés) ou {@code sans} (sans chambre) ;</li>
+	 *   <li>{@code tri} : {@code num}, {@code nom}, {@code age}, {@code adresse} ou {@code chambre} (par défaut : nom) ;</li>
+	 *   <li>{@code ordre} : {@code asc} (par défaut) ou {@code desc}.</li>
+	 * </ul>
+	 */
 	public static String processGetAll(HttpServletRequest request) {
 		if (!ouvrir(request)) {
 			return PAGE_ERREUR;
 		}
 		try {
-			request.setAttribute("eleves", new EleveDAO().getAllEleves());
-			request.setAttribute("titre", "Tous les élèves");
-			return PAGE_LISTE;
+			return rechercher(request, Saisie.texte(request.getParameter("q")));
 		} finally {
 			fermer();
 		}
@@ -56,7 +62,7 @@ public class EleveMetier extends Metier {
 		}
 	}
 
-	/** Recherche les élèves par nom ({@code nomelev}). */
+	/** Recherche les élèves dont le nom, le numéro ou l'adresse contient {@code nomelev} (recherche partielle). */
 	public static String processGetByNom(HttpServletRequest request) {
 		if (!ouvrir(request)) {
 			return PAGE_ERREUR;
@@ -67,10 +73,8 @@ public class EleveMetier extends Metier {
 				erreur(request, "Saisissez un nom.");
 				return listeApresMessage(request);
 			}
-			List<Eleve> trouves = new EleveDAO().getElevesByNom(nom);
-			request.setAttribute("eleves", trouves);
-			request.setAttribute("titre", "Élèves nommés « " + nom + " » : " + trouves.size() + " résultat(s)");
-			return PAGE_LISTE;
+			// même recherche partielle que la liste (« dup » trouve « Dupont »)
+			return rechercher(request, nom);
 		} finally {
 			fermer();
 		}
@@ -275,10 +279,8 @@ public class EleveMetier extends Metier {
 	private static String afficherFiche(HttpServletRequest request, String num) {
 		Eleve eleve = new EleveDAO().getEleveByNum(num);
 		if (eleve == null) {
-			request.setAttribute("titre", "Élève introuvable");
 			erreur(request, "L'élève « " + num + " » est introuvable.");
-			request.setAttribute("eleves", new EleveDAO().getAllEleves());
-			return PAGE_LISTE;
+			return listeApresMessage(request);
 		}
 		request.setAttribute("eleve", eleve);
 		request.setAttribute("chambre", new ChambreDAO().getChambreByOccupant(num));
@@ -289,8 +291,29 @@ public class EleveMetier extends Metier {
 
 	// réaffiche la liste complète des élèves (le message déjà placé dans la requête reste affiché)
 	private static String listeApresMessage(HttpServletRequest request) {
-		request.setAttribute("eleves", new EleveDAO().getAllEleves());
-		request.setAttribute("titre", "Tous les élèves");
+		return rechercher(request, null);
+	}
+
+	// recherche + filtre + tri ; remet les critères dans la requête pour que la page les réaffiche
+	// (la connexion doit être ouverte)
+	private static String rechercher(HttpServletRequest request, String texte) {
+		String filtreChambre = request.getParameter("chambre");
+		Boolean avecChambre = "avec".equals(filtreChambre) ? Boolean.TRUE
+				: "sans".equals(filtreChambre) ? Boolean.FALSE : null;
+		String tri = request.getParameter("tri");
+		if (tri == null || !EleveDAO.COLONNES_TRI.containsKey(tri)) {
+			tri = "nom";
+		}
+		boolean decroissant = "desc".equals(request.getParameter("ordre"));
+
+		List<Eleve> eleves = new EleveDAO().rechercherEleves(texte, avecChambre, tri, decroissant);
+		request.setAttribute("eleves", eleves);
+		request.setAttribute("q", texte);
+		request.setAttribute("filtreChambre", avecChambre == null ? "" : filtreChambre);
+		request.setAttribute("tri", tri);
+		request.setAttribute("ordre", decroissant ? "desc" : "asc");
+		boolean filtre = texte != null || avecChambre != null;
+		request.setAttribute("titre", filtre ? "Recherche d'élèves" : "Tous les élèves");
 		return PAGE_LISTE;
 	}
 }
