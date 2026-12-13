@@ -26,7 +26,7 @@
 			<c:forEach items="${inscriptions}" var="i">
 				<tr>
 					<td><app:lien idaction="getelevebynum" libelle="${i.num}" n1="numelev" v1="${i.num}" /></td>
-					<td><c:out value="${i.note}" default="pas encore de note" /></td>
+					<td><app:note valeur="${i.note}" /></td>
 				</tr>
 			</c:forEach>
 			</tbody>

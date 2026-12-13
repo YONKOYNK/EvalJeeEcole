@@ -29,7 +29,7 @@
 		<tr>
 			<td><app:lien idaction="getuvbycode" libelle="${i.code}" n1="codeuv" v1="${i.code}" /></td>
 			<td><app:lien idaction="getelevebynum" libelle="${i.num}" n1="numelev" v1="${i.num}" /></td>
-			<td><c:out value="${i.note}" default="pas encore de note" /></td>
+			<td><app:note valeur="${i.note}" /></td>
 			<td class="actions">
 				<app:lien idaction="formupdatenote" libelle="Modifier la note" n1="numelev" v1="${i.num}" n2="codeuv" v2="${i.code}" />
 				<app:bouton idaction="deleteInscription" libelle="Supprimer" classe="bouton-danger" n1="numelev" v1="${i.num}" n2="codeuv" v2="${i.code}"

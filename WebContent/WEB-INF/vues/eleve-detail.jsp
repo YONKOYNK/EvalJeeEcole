@@ -118,7 +118,7 @@
 			<c:forEach items="${inscriptions}" var="i">
 				<tr>
 					<td><app:lien idaction="getuvbycode" libelle="${i.code}" n1="codeuv" v1="${i.code}" /></td>
-					<td><c:out value="${i.note}" default="pas encore de note" /></td>
+					<td><app:note valeur="${i.note}" /></td>
 					<c:if test="${admin}"><td class="actions">
 						<app:lien idaction="formupdatenote" libelle="Noter" n1="numelev" v1="${i.num}" n2="codeuv" v2="${i.code}" />
 						<form method="post" action="<c:out value='${controleur}'/>" class="enligne" onsubmit="return confirm('Désinscrire cet élève de cette UV ?');">
