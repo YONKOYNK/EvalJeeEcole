@@ -181,7 +181,7 @@ sans passer par les autres écrans (formulaires `POST`, puis redirection vers la
 
 | Bloc | Action | `idaction` | Règle vérifiée (sinon message d'erreur, rien n'est modifié) |
 |---|---|---|---|
-| Chambre | attribuer / changer / libérer | `updateChambreEleve` (`numelev`, `nochambre`, vide = libérer) | la chambre existe et est libre ; l'ancienne chambre est libérée |
+| Chambre | affecter / changer / retirer | `updateChambreEleve` (`numelev`, `nochambre`, vide = retirer) | la chambre existe et a une place libre ; la place dans l'ancienne chambre est libérée |
 | Livres | prêter un livre disponible | `addEmprunt` (`cotelivre`, `numelev`) | le livre existe et n'est pas déjà emprunté ; l'élève existe |
 | Livres | rendre | `updateRetourLivre` (`cotelivre`) | le livre est bien emprunté |
 | UV | inscrire / désinscrire, noter | `addInscription`, `deleteInscription`, `formupdatenote` | pas de double inscription |
@@ -201,6 +201,22 @@ emprunteurs successifs, la fiche d'un élève tous les livres qu'il a empruntés
   « déjà emprunté ». Une règle non respectée lève une `RegleMetierException` : `rollback` et message à l'écran.
 - Élève supprimé : ses emprunts en cours sont clôturés et l'historique est conservé (« élève supprimé ») ;
   livre supprimé : son historique aussi (`ON DELETE CASCADE`).
+
+## Chambres : capacité et occupants
+
+Une chambre a une **capacité** (1 à 10 places) et peut accueillir plusieurs élèves : relation **1-N**, portée par la
+clé étrangère `eleve.no → chambre.no` (un seul endroit, donc aucune incohérence possible entre les deux tables).
+
+- La liste, la fiche et le tableau de bord affichent **occupants / places** (« complète », « libre », « n place(s) »)
+  et le taux d'occupation des places. La fiche d'une chambre liste ses occupants ; l'administrateur peut y
+  **affecter** un élève sans chambre ou **retirer** un occupant. La fiche de l'élève montre ses colocataires et
+  propose seulement les chambres qui ont une place libre.
+- **Pas de dépassement de capacité, pas de double affectation** : un élève n'a qu'une colonne `no` (une seule chambre) ;
+  l'affectation verrouille la chambre (`SELECT … FOR UPDATE`) et recompte ses occupants avant d'accepter
+  (`EleveMetier.processUpdateChambre`). Testé avec 8 affectations simultanées sur une chambre double : 2 acceptées.
+- La capacité ne peut pas descendre sous le nombre d'occupants. Supprimer une chambre laisse ses occupants sans chambre.
+- Base existante (ancien modèle « un occupant » dans `chambre.num`) : `data/evolutions.sql` recopie l'occupant
+  dans `eleve.no`, puis supprime la colonne.
 
 ## UV : intitulé, crédits et capacité
 
@@ -227,14 +243,14 @@ sur les clés étrangères. La cohérence est garantie à trois niveaux.
 | `inscrit.num` | `eleve.num` | CASCADE | CASCADE | élève supprimé → ses inscriptions aussi |
 | `inscrit.code` | `uv.code` | CASCADE | CASCADE | UV supprimée → ses inscriptions aussi |
 | `livre.num` | `eleve.num` | CASCADE | SET NULL | élève supprimé → livre rendu |
-| `chambre.num` | `eleve.num` | CASCADE | SET NULL | élève supprimé → chambre libérée |
-| `eleve.no` | `chambre.no` | CASCADE | SET NULL | chambre supprimée → élève sans chambre |
+| `eleve.no` | `chambre.no` | CASCADE | SET NULL | chambre supprimée → ses occupants n'ont plus de chambre |
 | `emprunt.cote` | `livre.cote` | CASCADE | CASCADE | livre supprimé → son historique aussi |
 | `emprunt.num` | `eleve.num` | CASCADE | SET NULL | élève supprimé → l'historique est gardé, sans élève |
 
-Une inscription n'existe pas sans élève ni sans UV (`CASCADE`, équivalent de `orphanRemoval`) ; un livre ou
-une chambre existent sans élève (`SET NULL`). `ON UPDATE CASCADE` : **changer le numéro d'un élève** (formulaire
-*Modifier* ; le champ Numéro est modifiable) met à jour sa chambre, ses livres et ses inscriptions.
+Une inscription n'existe pas sans élève ni sans UV (`CASCADE`, équivalent de `orphanRemoval`) ; un livre existe
+sans élève et un élève sans chambre (`SET NULL`). Supprimer un élève libère sa place dans sa chambre (c'est l'élève
+qui porte le numéro de sa chambre). `ON UPDATE CASCADE` : **changer le numéro d'un élève** (formulaire
+*Modifier* ; le champ Numéro est modifiable) met à jour ses livres, ses inscriptions et son historique d'emprunts.
 Le déclencheur `eleve_avant_suppression` remet aussi à `NULL` la date de prêt des livres rendus, et
 `eleve_avant_suppression_emprunts` clôture ses emprunts en cours dans l'historique (même si l'élève est supprimé
 directement en SQL, sans passer par l'application).
@@ -256,8 +272,9 @@ mysql -u root -p --table ecole3 < data/demo-cascade.sql
 docker compose exec -T db sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" --table ecole3' < data/demo-cascade.sql
 ```
 
-Le script crée un élève avec chambre, livre et inscriptions, change son numéro (tout suit), le supprime
-(chambre libérée, livre rendu, inscriptions supprimées), supprime une UV (ses inscriptions disparaissent),
+Le script crée une chambre double avec deux élèves, dont un avec un livre emprunté et deux inscriptions,
+change son numéro (tout suit), le supprime (place libérée, livre rendu, historique clôturé, inscriptions supprimées),
+supprime la chambre (son autre occupant n'a plus de chambre), supprime une UV (ses inscriptions disparaissent),
 puis annule tout. Dans phpMyAdmin : onglet *SQL*, coller le contenu du fichier.
 
 ## Fonctionnement : le paramètre `idaction`
@@ -302,7 +319,7 @@ Règles importantes :
 - Chaque requête ouvre sa propre connexion MySQL (`DBAction` utilise un `ThreadLocal`) et la ferme dans un `finally`.
 - Toutes les valeurs affichées passent par `<c:out>` (protection contre le XSS) ; toutes les requêtes SQL sont des `PreparedStatement`.
 - Validation côté serveur : champs obligatoires, doublons, longueurs, âge 1 à 120, prix > 0, note entre 0 et 20 (virgule acceptée).
-- Supprimer un élève libère sa chambre, rend ses livres et supprime ses inscriptions ; supprimer une UV supprime ses inscriptions
+- Supprimer un élève libère sa place en chambre, rend ses livres et supprime ses inscriptions ; supprimer une UV supprime ses inscriptions
   (dans une transaction, et garanti aussi par la base : voir « Mises à jour en cascade »).
 
 ## Accès aux données : interfaces DAO et fabrique
