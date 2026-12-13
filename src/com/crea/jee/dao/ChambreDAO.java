@@ -99,6 +99,22 @@ public class ChambreDAO {
     }
 
     /**
+     * Lit une chambre en <b>verrouillant</b> sa ligne jusqu'à la fin de la transaction ({@code SELECT ... FOR UPDATE}) :
+     * deux élèves ne peuvent pas obtenir la même chambre en même temps. À appeler dans une transaction.
+     * @param no numéro de la chambre
+     * @return la chambre, ou null si elle n'existe pas
+     */
+    public Chambre getChambreByNoPourMiseAJour(int no) {
+        try (PreparedStatement ps = conn.prepareStatement("SELECT * FROM chambre WHERE no = ? FOR UPDATE")) {
+            ps.setInt(1, no);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) return extractChambre(rs);
+            }
+        } catch (SQLException ex) { throw new DAOException(ex); }
+        return null;
+    }
+
+    /**
      * Méthode utilitaire : exécute une requête SELECT sans paramètre
      * et convertit chaque ligne du résultat en objet Chambre.
      */

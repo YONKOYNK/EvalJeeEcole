@@ -109,6 +109,18 @@ public class LivreDAO {
         return list;
     }
 
+    /**
+     * Lit un livre en <b>verrouillant</b> sa ligne jusqu'à la fin de la transaction ({@code SELECT ... FOR UPDATE}).
+     * Deux emprunts simultanés du même livre sont ainsi traités l'un après l'autre : le second voit que
+     * le livre est déjà emprunté. À appeler dans une transaction (Metier.enTransaction).
+     * @param cote cote du livre
+     * @return le livre, ou null s'il n'existe pas
+     */
+    public Livre getLivreByCotePourMiseAJour(String cote) {
+        List<Livre> livres = getLivresList("SELECT * FROM livre WHERE cote = ? FOR UPDATE", cote);
+        return livres.isEmpty() ? null : livres.get(0);
+    }
+
     /** Construit un objet Livre à partir de la ligne courante du ResultSet. */
     private Livre extractLivre(ResultSet rs) throws SQLException {
         return new Livre(rs.getString("cote"), rs.getString("num"), rs.getString("titre"), rs.getDate("datepret"));

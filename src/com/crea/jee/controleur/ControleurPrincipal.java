@@ -60,6 +60,7 @@ public class ControleurPrincipal extends HttpServlet {
 			entry("formupdateeleve", EleveMetier::processFormUpdate),
 			entry("updateEleve", EleveMetier::processUpdate),
 			entry("deleteEleve", EleveMetier::processDelete),
+			entry("updateChambreEleve", EleveMetier::processUpdateChambre),
 			/* ---------- Chambres ---------- */
 			entry("getallChambres", ChambreMetier::processGetAll),
 			entry("getchambreslibres", ChambreMetier::processGetLibres),
@@ -79,6 +80,8 @@ public class ControleurPrincipal extends HttpServlet {
 			entry("formupdatelivre", LivreMetier::processFormUpdate),
 			entry("updateLivre", LivreMetier::processUpdate),
 			entry("deleteLivre", LivreMetier::processDelete),
+			entry("addEmprunt", LivreMetier::processEmprunter),
+			entry("updateRetourLivre", LivreMetier::processRendre),
 			/* ---------- UV ---------- */
 			entry("getallUvs", UvMetier::processGetAll),
 			entry("getuvbycode", UvMetier::processGetByCode),

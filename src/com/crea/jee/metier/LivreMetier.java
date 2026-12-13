@@ -6,6 +6,7 @@ import java.util.List;
 import javax.servlet.http.HttpServletRequest;
 
 import com.crea.jee.dao.EleveDAO;
+import com.crea.jee.dao.EmpruntDAO;
 import com.crea.jee.dao.LivreDAO;
 import com.crea.jee.models.Livre;
 
@@ -178,16 +179,11 @@ public class LivreMetier extends Metier {
 				return PAGE_FORMULAIRE;
 			}
 
-			String ancienEmprunteur = ancien.getNum();
-			boolean inchange = emprunteur == null ? ancienEmprunteur == null : emprunteur.equals(ancienEmprunteur);
-			// titre et emprunt enregistrés ensemble (transaction)
+			// titre et emprunt enregistrés ensemble (transaction) ; ici l'administrateur peut
+			// réattribuer directement un livre emprunté à un autre élève (remplacer = true)
 			enTransaction(() -> {
 				dao.updateTitre(cote, titre);
-				if (!inchange) {
-					// nouvel emprunt : date du jour ; retour : plus de date
-					Date datePret = emprunteur == null ? null : new Date(System.currentTimeMillis());
-					dao.updatePret(cote, emprunteur, datePret);
-				}
+				changerEmprunteur(cote, emprunteur, true);
 			});
 			succes(request, "Le livre « " + titre + " » a bien été modifié.");
 			return rediriger("getlivrebycote", "cotelivre", cote);
@@ -216,7 +212,106 @@ public class LivreMetier extends Metier {
 		}
 	}
 
+	/**
+	 * Prête le livre {@code cotelivre} à l'élève {@code numelev} (bouton « Prêter » de la fiche de l'élève).
+	 * Refusé si le livre est déjà emprunté. Paramètre {@code retour=eleve} : revenir à la fiche de l'élève.
+	 */
+	public static String processEmprunter(HttpServletRequest request) {
+		String cote = Saisie.texte(request.getParameter("cotelivre"));
+		String num = Saisie.texte(request.getParameter("numelev"));
+		if (!ouvrir(request)) {
+			return PAGE_ERREUR;
+		}
+		try {
+			if (cote == null || num == null) {
+				erreur(request, "Choisissez un livre et un élève.");
+			} else if (new EleveDAO().getEleveByNum(num) == null) {
+				erreur(request, "L'élève « " + num + " » n'existe pas.");
+			} else {
+				try {
+					enTransaction(() -> changerEmprunteur(cote, num, false));
+					succes(request, "Le livre « " + cote + " » est prêté à " + num + ".");
+				} catch (RegleMetierException e) {
+					erreur(request, e.getMessage());
+				}
+			}
+			return retour(request, cote, num);
+		} finally {
+			fermer();
+		}
+	}
+
+	/** Enregistre le retour du livre {@code cotelivre}. Paramètre {@code retour=eleve} : revenir à la fiche de l'élève. */
+	public static String processRendre(HttpServletRequest request) {
+		String cote = Saisie.texte(request.getParameter("cotelivre"));
+		String num = Saisie.texte(request.getParameter("numelev"));
+		if (!ouvrir(request)) {
+			return PAGE_ERREUR;
+		}
+		try {
+			try {
+				enTransaction(() -> changerEmprunteur(cote, null, true));
+				succes(request, "Le livre « " + cote + " » a été rendu.");
+			} catch (RegleMetierException e) {
+				erreur(request, e.getMessage());
+			}
+			return retour(request, cote, num);
+		} finally {
+			fermer();
+		}
+	}
+
+	/**
+	 * Change l'emprunteur d'un livre <b>et met à jour l'historique</b> : c'est la seule méthode qui prête ou rend un livre.
+	 * <ol>
+	 *   <li>le livre est lu en verrouillant sa ligne ({@code SELECT ... FOR UPDATE}) : deux prêts simultanés
+	 *       du même livre sont traités l'un après l'autre ;</li>
+	 *   <li>s'il était emprunté, l'emprunt en cours est clôturé dans l'historique (date de retour) ;</li>
+	 *   <li>le livre reçoit le nouvel emprunteur et la date du jour (ou plus rien pour un retour) ;</li>
+	 *   <li>un nouvel emprunt est ouvert dans l'historique.</li>
+	 * </ol>
+	 * Doit être appelée dans une transaction ({@link #enTransaction}) : une {@link RegleMetierException} l'annule.
+	 *
+	 * @param cote      cote du livre
+	 * @param nouveau   numéro du nouvel emprunteur, ou null pour un retour
+	 * @param remplacer false pour refuser le prêt d'un livre déjà emprunté par un autre élève
+	 */
+	static void changerEmprunteur(String cote, String nouveau, boolean remplacer) {
+		LivreDAO livreDAO = new LivreDAO();
+		Livre livre = cote == null ? null : livreDAO.getLivreByCotePourMiseAJour(cote);
+		if (livre == null) {
+			throw new RegleMetierException("Ce livre est introuvable.");
+		}
+		String ancien = livre.getNum();
+		if (nouveau == null ? ancien == null : nouveau.equals(ancien)) {
+			if (nouveau == null) {
+				throw new RegleMetierException("Le livre « " + cote + " » n'est pas emprunté.");
+			}
+			return; // rien ne change
+		}
+		if (ancien != null && nouveau != null && !remplacer) {
+			throw new RegleMetierException("Le livre « " + cote + " » est déjà emprunté par " + ancien
+					+ " : il doit d'abord être rendu.");
+		}
+		EmpruntDAO empruntDAO = new EmpruntDAO();
+		if (ancien != null) {
+			empruntDAO.cloturerEmprunt(cote);
+		}
+		livreDAO.updatePret(cote, nouveau, nouveau == null ? null : new Date(System.currentTimeMillis()));
+		if (nouveau != null) {
+			empruntDAO.ouvrirEmprunt(cote, nouveau);
+		}
+	}
+
 	// --- méthodes privées (la connexion doit être ouverte) ---
+
+	// après un prêt ou un retour : fiche de l'élève (retour=eleve) ou fiche du livre
+	private static String retour(HttpServletRequest request, String cote, String num) {
+		if ("eleve".equals(request.getParameter("retour")) && num != null) {
+			return rediriger("getelevebynum", "numelev", num);
+		}
+		return cote == null ? rediriger("getallLivres") : rediriger("getlivrebycote", "cotelivre", cote);
+	}
 
 	private static String liste(HttpServletRequest request) {
 		request.setAttribute("livres", new LivreDAO().getAllLivres());
@@ -234,6 +329,8 @@ public class LivreMetier extends Metier {
 		if (livre.getNum() != null) {
 			request.setAttribute("emprunteur", new EleveDAO().getEleveByNum(livre.getNum()));
 		}
+		request.setAttribute("historique", new EmpruntDAO().getHistoriqueLivre(cote));
+		request.setAttribute("eleves", new EleveDAO().getAllEleves());
 		return PAGE_FICHE;
 	}
 }

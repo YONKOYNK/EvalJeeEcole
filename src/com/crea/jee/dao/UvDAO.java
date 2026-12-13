@@ -42,6 +42,22 @@ public class UvDAO {
     }
 
     /**
+     * Lit une UV en <b>verrouillant</b> sa ligne jusqu'à la fin de la transaction ({@code SELECT ... FOR UPDATE}) :
+     * les inscriptions simultanées à cette UV sont traitées l'une après l'autre (contrôle de capacité fiable).
+     * @param code code de l'UV
+     * @return l'UV, ou null si elle n'existe pas
+     */
+    public Uv getUvByCodePourMiseAJour(String code) {
+        try (PreparedStatement ps = conn.prepareStatement("SELECT * FROM uv WHERE code = ? FOR UPDATE")) {
+            ps.setString(1, code);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) return new Uv(rs.getString("code"), rs.getInt("nbh"), rs.getString("coord"));
+            }
+        } catch (SQLException ex) { throw new DAOException(ex); }
+        return null;
+    }
+
+    /**
      * Supprime une UV.
      * @param code code de l'UV à supprimer
      */

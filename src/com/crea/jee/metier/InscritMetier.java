@@ -98,34 +98,28 @@ public class InscritMetier extends Metier {
 			chargerChoix(request);
 			request.setAttribute("inscription", new Inscrit(code, num, note));
 
+			String probleme = null;
 			if (num == null || code == null) {
-				erreur(request, "Choisissez un élève et une UV.");
-				return PAGE_FORMULAIRE;
+				probleme = "Choisissez un élève et une UV.";
+			} else if (noteTexte != null && (note == null || note < 0 || note > 20)) {
+				probleme = "La note doit être un nombre compris entre 0 et 20 (ou rester vide).";
+			} else if (new EleveDAO().getEleveByNum(num) == null) {
+				probleme = "L'élève « " + num + " » n'existe pas.";
+			} else {
+				try {
+					// vérifications et ajout dans une seule transaction (voir inscrire)
+					enTransaction(() -> inscrire(num, code, note));
+				} catch (RegleMetierException e) {
+					probleme = e.getMessage();
+				}
 			}
-			if (noteTexte != null && (note == null || note < 0 || note > 20)) {
-				erreur(request, "La note doit être un nombre compris entre 0 et 20 (ou rester vide).");
-				return PAGE_FORMULAIRE;
-			}
-			if (new EleveDAO().getEleveByNum(num) == null) {
-				erreur(request, "L'élève « " + num + " » n'existe pas.");
-				return PAGE_FORMULAIRE;
-			}
-			if (new UvDAO().getUvByCode(code) == null) {
-				erreur(request, "L'UV « " + code + " » n'existe pas.");
-				return PAGE_FORMULAIRE;
-			}
-			InscritDAO dao = new InscritDAO();
-			if (dao.getInscription(num, code) != null) {
-				erreur(request, "L'élève « " + num + " » est déjà inscrit à l'UV « " + code + " ».");
-				return PAGE_FORMULAIRE;
-			}
-			dao.addInscription(new Inscrit(code, num, note));
-			if (dao.getInscription(num, code) == null) {
-				erreur(request, "L'inscription a échoué (voir la console du serveur).");
-				return PAGE_FORMULAIRE;
+			if (probleme != null) {
+				erreur(request, probleme);
+				// depuis la fiche de l'élève : on y revient avec le message ; sinon le formulaire est réaffiché
+				return retourFicheEleve(request) ? rediriger("getelevebynum", "numelev", num) : PAGE_FORMULAIRE;
 			}
 			succes(request, "L'élève " + num + " a bien été inscrit à l'UV " + code + ".");
-			return rediriger("getallInscriptions");
+			return retourFicheEleve(request) ? rediriger("getelevebynum", "numelev", num) : rediriger("getallInscriptions");
 		} finally {
 			fermer();
 		}
@@ -187,14 +181,36 @@ public class InscritMetier extends Metier {
 			}
 			InscritDAO dao = new InscritDAO();
 			dao.deleteInscription(inscrit.getNum(), inscrit.getCode());
-			succes(request, "L'inscription a bien été supprimée.");
-			return rediriger("getallInscriptions");
+			succes(request, "L'inscription de " + inscrit.getNum() + " à l'UV " + inscrit.getCode() + " a bien été supprimée.");
+			return retourFicheEleve(request) ? rediriger("getelevebynum", "numelev", inscrit.getNum())
+					: rediriger("getallInscriptions");
 		} finally {
 			fermer();
 		}
 	}
 
 	// --- méthodes privées (la connexion doit être ouverte) ---
+
+	/**
+	 * Inscrit un élève à une UV, à appeler dans une transaction : l'UV est lue en verrouillant sa ligne
+	 * ({@code SELECT ... FOR UPDATE}), puis on vérifie le doublon (et la capacité) avant d'ajouter.
+	 * Deux inscriptions simultanées à la même UV sont ainsi traitées l'une après l'autre.
+	 */
+	private static void inscrire(String num, String code, Float note) {
+		if (new UvDAO().getUvByCodePourMiseAJour(code) == null) {
+			throw new RegleMetierException("L'UV « " + code + " » n'existe pas.");
+		}
+		InscritDAO dao = new InscritDAO();
+		if (dao.getInscription(num, code) != null) {
+			throw new RegleMetierException("L'élève « " + num + " » est déjà inscrit à l'UV « " + code + " ».");
+		}
+		dao.addInscription(new Inscrit(code, num, note));
+	}
+
+	// le formulaire vient de la fiche de l'élève (champ caché retour=eleve)
+	private static boolean retourFicheEleve(HttpServletRequest request) {
+		return "eleve".equals(request.getParameter("retour"));
+	}
 
 	// retrouve l'inscription désignée par les paramètres numelev et codeuv, ou null
 	private static Inscrit chercher(HttpServletRequest request) {

@@ -1,17 +1,22 @@
 package com.crea.jee.metier;
 
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 import javax.servlet.http.HttpServletRequest;
 
 import com.crea.jee.dao.ChambreDAO;
 import com.crea.jee.dao.EleveDAO;
+import com.crea.jee.dao.EmpruntDAO;
 import com.crea.jee.dao.InscritDAO;
 import com.crea.jee.dao.LivreDAO;
+import com.crea.jee.dao.UvDAO;
 import com.crea.jee.models.Chambre;
 import com.crea.jee.models.Eleve;
 import com.crea.jee.models.Inscrit;
 import com.crea.jee.models.Livre;
+import com.crea.jee.models.Uv;
 
 /**
  * Traitement métier des actions sur les élèves : liste, recherche, fiche, ajout, modification, suppression.
@@ -230,10 +235,9 @@ public class EleveMetier extends Metier {
 				if (chambre != null) {
 					chambreDAO.updateOccupant(chambre.getNo(), null);
 				}
-				// 2. rendre les livres empruntés
-				LivreDAO livreDAO = new LivreDAO();
-				for (Livre livre : livreDAO.getLivresPretes(num)) {
-					livreDAO.updatePret(livre.getCote(), null, null);
+				// 2. rendre les livres empruntés (l'historique garde la trace de l'emprunt, clôturé)
+				for (Livre livre : new LivreDAO().getLivresPretes(num)) {
+					LivreMetier.changerEmprunteur(livre.getCote(), null, true);
 				}
 				// 3. supprimer les inscriptions
 				InscritDAO inscritDAO = new InscritDAO();
@@ -285,8 +289,77 @@ public class EleveMetier extends Metier {
 		request.setAttribute("eleve", eleve);
 		request.setAttribute("chambre", new ChambreDAO().getChambreByOccupant(num));
 		request.setAttribute("livres", new LivreDAO().getLivresPretes(num));
-		request.setAttribute("inscriptions", new InscritDAO().getInscriptionsByEleve(num));
+		List<Inscrit> inscriptions = new InscritDAO().getInscriptionsByEleve(num);
+		request.setAttribute("inscriptions", inscriptions);
+		request.setAttribute("historique", new EmpruntDAO().getHistoriqueEleve(num));
+		// choix proposés par les formulaires d'association de la fiche (affichés seulement à l'administrateur)
+		request.setAttribute("chambresLibres", new ChambreDAO().getChambresNonOccupees());
+		request.setAttribute("livresDisponibles", new LivreDAO().getLivresDisponibles());
+		Set<String> dejaInscrit = new HashSet<>();
+		for (Inscrit inscrit : inscriptions) {
+			dejaInscrit.add(inscrit.getCode());
+		}
+		List<Uv> uvsProposees = new UvDAO().getAllUv();
+		uvsProposees.removeIf(uv -> dejaInscrit.contains(uv.getCode()));
+		request.setAttribute("uvsProposees", uvsProposees);
 		return PAGE_FICHE;
+	}
+
+	/**
+	 * Attribue la chambre {@code nochambre} à l'élève {@code numelev}, ou la lui retire si {@code nochambre} est vide
+	 * (formulaire « Chambre » de la fiche de l'élève). Si l'élève avait déjà une chambre, elle est libérée.
+	 * <p>
+	 * Une seule transaction ; la chambre demandée est verrouillée ({@code SELECT ... FOR UPDATE}) : deux élèves
+	 * ne peuvent pas obtenir la même chambre en même temps.
+	 */
+	public static String processUpdateChambre(HttpServletRequest request) {
+		String num = Saisie.texte(request.getParameter("numelev"));
+		String texteNo = Saisie.texte(request.getParameter("nochambre"));
+		Integer no = Saisie.entier(texteNo);
+		if (!ouvrir(request)) {
+			return PAGE_ERREUR;
+		}
+		try {
+			if (num == null || new EleveDAO().getEleveByNum(num) == null) {
+				erreur(request, "Cet élève est introuvable.");
+				return listeApresMessage(request);
+			}
+			if (texteNo != null && no == null) {
+				erreur(request, "Le numéro de chambre doit être un nombre entier.");
+				return rediriger("getelevebynum", "numelev", num);
+			}
+			try {
+				enTransaction(() -> {
+					ChambreDAO chambreDAO = new ChambreDAO();
+					EleveDAO eleveDAO = new EleveDAO();
+					Chambre nouvelle = null;
+					if (no != null) {
+						nouvelle = chambreDAO.getChambreByNoPourMiseAJour(no);
+						if (nouvelle == null) {
+							throw new RegleMetierException("La chambre n° " + no + " n'existe pas.");
+						}
+						if (nouvelle.getNum() != null && !nouvelle.getNum().equals(num)) {
+							throw new RegleMetierException("La chambre n° " + no + " est déjà occupée par " + nouvelle.getNum() + ".");
+						}
+					}
+					// l'ancienne chambre de l'élève est libérée
+					Chambre ancienne = chambreDAO.getChambreByOccupant(num);
+					if (ancienne != null && (no == null || ancienne.getNo() != no)) {
+						chambreDAO.updateOccupant(ancienne.getNo(), null);
+					}
+					if (nouvelle != null) {
+						chambreDAO.updateOccupant(no, num);
+					}
+					eleveDAO.updateChambre(num, no);
+				});
+				succes(request, no == null ? "La chambre de l'élève a été libérée." : "L'élève occupe maintenant la chambre n° " + no + ".");
+			} catch (RegleMetierException e) {
+				erreur(request, e.getMessage());
+			}
+			return rediriger("getelevebynum", "numelev", num);
+		} finally {
+			fermer();
+		}
 	}
 
 	// réaffiche la liste complète des élèves (le message déjà placé dans la requête reste affiché)
