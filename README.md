@@ -318,6 +318,10 @@ Règles importantes :
 - Les pages JSP sont dans `WEB-INF/vues` : on ne peut pas les ouvrir directement, seulement via le contrôleur.
 - Chaque requête ouvre sa propre connexion MySQL (`DBAction` utilise un `ThreadLocal`) et la ferme dans un `finally`.
 - Toutes les valeurs affichées passent par `<c:out>` (protection contre le XSS) ; toutes les requêtes SQL sont des `PreparedStatement`.
+- **Interface adaptée à tous les écrans** (`css/style.css`, sans bibliothèque) : sur téléphone, menu replié derrière un
+  bouton ☰ (case à cocher + CSS, sans JavaScript), tableaux qui défilent horizontalement, formulaires pleine largeur,
+  boutons d'au moins 44 px pour le doigt ; mise en page d'impression (sans menus ni boutons) ; contour visible au
+  clavier (`:focus-visible`). Notes au format français (« 14,5 / 20 », balise `note.tag`).
 - Validation côté serveur : champs obligatoires, doublons, longueurs, âge 1 à 120, prix > 0, note entre 0 et 20 (virgule acceptée).
 - Supprimer un élève libère sa place en chambre, rend ses livres et supprime ses inscriptions ; supprimer une UV supprime ses inscriptions
   (dans une transaction, et garanti aussi par la base : voir « Mises à jour en cascade »).
