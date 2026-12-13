@@ -24,7 +24,7 @@ SET NAMES utf8mb4;
 CREATE DATABASE IF NOT EXISTS `ecole3` DEFAULT CHARACTER SET utf8mb4;
 USE `ecole3`;
 
--- chambre et eleve se référencent mutuellement : on coupe la vérification des clés pour tout supprimer
+-- les tables se référencent par des clés étrangères : on coupe leur vérification le temps de tout supprimer
 SET FOREIGN_KEY_CHECKS = 0;
 DROP TABLE IF EXISTS `emprunt`;
 DROP TABLE IF EXISTS `inscrit`;
@@ -49,13 +49,13 @@ CREATE TABLE `eleve` (
   KEY `Eleve_index_Chambre` (`no`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='Table contenant l''ensemble des élèves';
 
+-- Une chambre a plusieurs places (relation 1-N) : les occupants sont les élèves dont eleve.no = chambre.no
 CREATE TABLE `chambre` (
   `no` int NOT NULL COMMENT 'Numéro identifiant la chambre',
-  `num` varchar(100) DEFAULT NULL COMMENT 'Élève qui occupe la chambre (NULL = libre)',
   `prix` float NOT NULL COMMENT 'Prix de location de la chambre',
-  PRIMARY KEY (`no`),
-  KEY `Chambre_index_Eleve` (`num`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='Table des chambres éventuellement associées aux élèves';
+  `capacite` tinyint UNSIGNED NOT NULL DEFAULT 1 COMMENT 'Nombre de places (occupants maximum)',
+  PRIMARY KEY (`no`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='Chambres de la résidence (une ou plusieurs places)';
 
 CREATE TABLE `livre` (
   `cote` varchar(100) NOT NULL COMMENT 'Numéro identifiant le livre',
@@ -118,26 +118,26 @@ INSERT INTO `utilisateur` (`login`, `motdepasse`, `role`) VALUES
 ('admin', 'pbkdf2$120000$fi+x8lQIv1yHUiedRiVInw==$HHcN1kXJwXgQ8krWiF8CSTSGjNEOVb6Zyi9rkH7pZTE=', 'ADMIN'),
 ('user', 'pbkdf2$120000$wD8aVlOU/IunVlVO0zPb9Q==$Lflg/xWC014+x9q7DCXRRnsAcn3rNCWycuHRaJbrQuA=', 'UTILISATEUR');
 
--- 8 élèves : 5 logés (chambres 1, 2, 3, 5, 6), 3 sans chambre
+-- 7 chambres : individuelles (1 place), doubles et une triple
+INSERT INTO `chambre` (`no`, `prix`, `capacite`) VALUES
+(1, 350.25, 1),
+(2, 400.55, 2),
+(3, 350.25, 1),
+(4, 400.55, 2),
+(5, 250.45, 3),
+(6, 150.75, 1),
+(7, 200.25, 2);
+
+-- 8 élèves, dont 7 logés : chambre 2 complète (2/2), chambre 5 partagée (2/3), chambres 4 et 7 libres
 INSERT INTO `eleve` (`num`, `no`, `nom`, `age`, `adresse`) VALUES
 ('AGUE001', 1, 'AGUE MAX', 40, '18 Rue Labat 75018 Paris'),
 ('TAHAE002', 2, 'TAHA RIDENE', 30, '12 Rue des Chantiers 78000 Versailles'),
 ('TABIS003', 3, 'Ghislaine TABIS', 30, '12 Rue du Louvre 75001 Paris'),
-('LAURENCY004', NULL, 'LAURENCY Patrick', 52, '79 Rue des Poules 75015 Paris'),
+('LAURENCY004', 5, 'LAURENCY Patrick', 52, '79 Rue des Poules 75015 Paris'),
 ('KAMTO005', 5, 'KAMTO Diogène', 50, '54 Rue des Ebisoires 78300 Poissy'),
 ('MARTIN006', NULL, 'Éloïse MARTIN', 21, '3 Avenue Foch 75116 Paris'),
 ('DUPONT007', 6, 'Lucas DUPONT', 23, '8 Place Bellecour 69002 Lyon'),
-('BENALI008', NULL, 'Yasmine BENALI', 22, '25 Rue Nationale 59000 Lille');
-
--- 7 chambres : l'occupant est le même que eleve.no (les deux côtés de la relation sont cohérents) ; 4 et 7 libres
-INSERT INTO `chambre` (`no`, `num`, `prix`) VALUES
-(1, 'AGUE001', 350.25),
-(2, 'TAHAE002', 400.55),
-(3, 'TABIS003', 350.25),
-(4, NULL, 400.55),
-(5, 'KAMTO005', 250.45),
-(6, 'DUPONT007', 150.75),
-(7, NULL, 200.25);
+('BENALI008', 2, 'Yasmine BENALI', 22, '25 Rue Nationale 59000 Lille');
 
 -- 7 livres : 3 empruntés (dont ISBN10000 depuis 45 jours : en retard dans le tableau de bord), 4 disponibles
 INSERT INTO `livre` (`cote`, `num`, `titre`, `datepret`) VALUES
@@ -197,12 +197,12 @@ COMMIT;
 -- │ inscrit.num   │ eleve.num  │ CASCADE   │ CASCADE  : élève supprimé → ses inscriptions aussi   │
 -- │ inscrit.code  │ uv.code    │ CASCADE   │ CASCADE  : UV supprimée → ses inscriptions aussi     │
 -- │ livre.num     │ eleve.num  │ CASCADE   │ SET NULL : élève supprimé → livre rendu              │
--- │ chambre.num   │ eleve.num  │ CASCADE   │ SET NULL : élève supprimé → chambre libérée          │
--- │ eleve.no      │ chambre.no │ CASCADE   │ SET NULL : chambre supprimée → élève sans chambre    │
+-- │ eleve.no      │ chambre.no │ CASCADE   │ SET NULL : chambre supprimée → occupants sans chambre│
 -- │ emprunt.cote  │ livre.cote │ CASCADE   │ CASCADE  : livre supprimé → son historique aussi     │
 -- │ emprunt.num   │ eleve.num  │ CASCADE   │ SET NULL : élève supprimé → historique gardé         │
 -- └───────────────┴────────────┴───────────┴──────────────────────────────────────────────────────┘
--- ON UPDATE CASCADE : changer le numéro d'un élève met à jour sa chambre, ses livres, ses inscriptions et son historique.
+-- ON UPDATE CASCADE : changer le numéro d'un élève met à jour ses livres, ses inscriptions et son historique ;
+-- sa chambre est dans sa propre ligne (eleve.no). Supprimer un élève libère sa place dans sa chambre.
 
 ALTER TABLE `inscrit`
   ADD CONSTRAINT `inscrit_fk1` FOREIGN KEY (`num`) REFERENCES `eleve` (`num`) ON DELETE CASCADE ON UPDATE CASCADE,
@@ -210,9 +210,6 @@ ALTER TABLE `inscrit`
 
 ALTER TABLE `livre`
   ADD CONSTRAINT `livre_fk1` FOREIGN KEY (`num`) REFERENCES `eleve` (`num`) ON DELETE SET NULL ON UPDATE CASCADE;
-
-ALTER TABLE `chambre`
-  ADD CONSTRAINT `chambre_fk1` FOREIGN KEY (`num`) REFERENCES `eleve` (`num`) ON DELETE SET NULL ON UPDATE CASCADE;
 
 ALTER TABLE `eleve`
   ADD CONSTRAINT `Eleve_fk1` FOREIGN KEY (`no`) REFERENCES `chambre` (`no`) ON DELETE SET NULL ON UPDATE CASCADE;

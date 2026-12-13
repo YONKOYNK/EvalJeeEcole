@@ -7,6 +7,9 @@
 -- 1. Table emprunt : historique des emprunts de livres (prêt, retour), avec ses clés étrangères
 --    et le déclencheur qui clôture les emprunts en cours d'un élève supprimé.
 -- 2. Table uv : colonnes intitule, credits (ECTS) et capacite (places ; NULL = pas de limite).
+-- 3. Chambres à plusieurs places : colonne chambre.capacite ; l'occupant n'est plus stocké dans la chambre
+--    (chambre.num est supprimée) mais seulement dans l'élève (eleve.no), ce qui permet plusieurs occupants.
+--    À exécuter APRÈS data/cascade.sql.
 
 SET NAMES utf8mb4;
 USE `ecole3`;
@@ -69,3 +72,32 @@ PREPARE requete FROM @sql; EXECUTE requete; DEALLOCATE PREPARE requete;
 UPDATE `uv` SET `intitule` = 'Programmation Java et JEE', `credits` = 6 WHERE `code` = 'JAVA_Grp1' AND `intitule` IS NULL;
 UPDATE `uv` SET `intitule` = 'Mathématiques pour l''informatique', `credits` = 5 WHERE `code` = 'maths_info_Grp1' AND `intitule` IS NULL;
 UPDATE `uv` SET `intitule` = 'Services web REST et SOAP', `credits` = 3 WHERE `code` = 'Web_Service_Grp1' AND `intitule` IS NULL;
+
+-- ---------------------------------------------------------------------------------------------
+-- 3. Chambres : capacité et plusieurs occupants
+-- ---------------------------------------------------------------------------------------------
+
+SET @sql = IF((SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE()
+  AND TABLE_NAME = 'chambre' AND COLUMN_NAME = 'capacite') = 0,
+  'ALTER TABLE `chambre` ADD COLUMN `capacite` tinyint UNSIGNED NOT NULL DEFAULT 1 COMMENT ''Nombre de places (occupants maximum)''',
+  'DO 0');
+PREPARE requete FROM @sql; EXECUTE requete; DEALLOCATE PREPARE requete;
+
+-- Ancien modèle (un occupant dans chambre.num) : l'occupant est recopié dans eleve.no, puis la colonne est supprimée
+SET @chambre_num = (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE()
+  AND TABLE_NAME = 'chambre' AND COLUMN_NAME = 'num');
+
+SET @sql = IF(@chambre_num > 0,
+  'UPDATE `eleve` e JOIN `chambre` c ON c.`num` = e.`num` SET e.`no` = c.`no` WHERE e.`no` IS NULL', 'DO 0');
+PREPARE requete FROM @sql; EXECUTE requete; DEALLOCATE PREPARE requete;
+
+SET @sql = IF((SELECT COUNT(*) FROM information_schema.TABLE_CONSTRAINTS WHERE CONSTRAINT_SCHEMA = DATABASE()
+  AND TABLE_NAME = 'chambre' AND CONSTRAINT_NAME = 'chambre_fk1' AND CONSTRAINT_TYPE = 'FOREIGN KEY') > 0,
+  'ALTER TABLE `chambre` DROP FOREIGN KEY `chambre_fk1`', 'DO 0');
+PREPARE requete FROM @sql; EXECUTE requete; DEALLOCATE PREPARE requete;
+
+SET @sql = IF(@chambre_num > 0, 'ALTER TABLE `chambre` DROP COLUMN `num`', 'DO 0');
+PREPARE requete FROM @sql; EXECUTE requete; DEALLOCATE PREPARE requete;
+
+-- Une chambre ne peut pas avoir moins de places que d'occupants
+UPDATE `chambre` c SET c.`capacite` = GREATEST(c.`capacite`, (SELECT COUNT(*) FROM `eleve` e WHERE e.`no` = c.`no`));

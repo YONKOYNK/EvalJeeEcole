@@ -11,12 +11,15 @@
 -- │ inscrit.num           │ eleve.num          │ CASCADE             │ CASCADE  : élève supprimé → inscriptions     │
 -- │ inscrit.code          │ uv.code            │ CASCADE             │ CASCADE  : UV supprimée → inscriptions       │
 -- │ livre.num             │ eleve.num          │ CASCADE             │ SET NULL : élève supprimé → livre rendu      │
--- │ chambre.num           │ eleve.num          │ CASCADE             │ SET NULL : élève supprimé → chambre libérée  │
+-- │ chambre.num (*)       │ eleve.num          │ CASCADE             │ SET NULL : élève supprimé → chambre libérée  │
 -- │ eleve.no              │ chambre.no         │ CASCADE             │ SET NULL : chambre supprimée → sans chambre  │
 -- └───────────────────────┴────────────────────┴─────────────────────┴──────────────────────────────────────────────┘
 -- ON UPDATE CASCADE : changer le numéro d'un élève met à jour sa chambre, ses livres et ses inscriptions.
 -- Une inscription n'a pas de sens sans élève ou sans UV : CASCADE. Un livre ou une chambre existent sans élève : SET NULL.
 -- + déclencheur eleve_avant_suppression : un livre rendu perd aussi sa date de prêt.
+-- (*) ancienne colonne « un seul occupant par chambre » : data/evolutions.sql la remplace par la capacité des chambres
+--     (plusieurs occupants, c'est eleve.no qui compte). Une fois la colonne supprimée, ce script l'ignore.
+-- Ordre conseillé sur une base existante : data/cascade.sql, puis data/evolutions.sql.
 
 SET NAMES utf8mb4;
 USE `ecole3`;
@@ -24,7 +27,11 @@ USE `ecole3`;
 -- 1. Remise en cohérence des données existantes (sinon l'ajout des clés étrangères serait refusé)
 UPDATE `livre` SET `datepret` = NULL WHERE `num` IS NULL;
 UPDATE `livre` SET `num` = NULL, `datepret` = NULL WHERE `num` IS NOT NULL AND `num` NOT IN (SELECT `num` FROM `eleve`);
-UPDATE `chambre` SET `num` = NULL WHERE `num` IS NOT NULL AND `num` NOT IN (SELECT `num` FROM `eleve`);
+SET @chambre_num = (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE()
+  AND TABLE_NAME = 'chambre' AND COLUMN_NAME = 'num');
+SET @sql = IF(@chambre_num > 0,
+  'UPDATE `chambre` SET `num` = NULL WHERE `num` IS NOT NULL AND `num` NOT IN (SELECT `num` FROM `eleve`)', 'DO 0');
+PREPARE requete FROM @sql; EXECUTE requete; DEALLOCATE PREPARE requete;
 UPDATE `eleve` SET `no` = NULL WHERE `no` IS NOT NULL AND `no` NOT IN (SELECT `no` FROM `chambre`);
 DELETE FROM `inscrit` WHERE `num` NOT IN (SELECT `num` FROM `eleve`) OR `code` NOT IN (SELECT `code` FROM `uv`);
 
@@ -61,8 +68,10 @@ ALTER TABLE `inscrit`
   ADD CONSTRAINT `inscrit_fk2` FOREIGN KEY (`code`) REFERENCES `uv` (`code`) ON DELETE CASCADE ON UPDATE CASCADE;
 ALTER TABLE `livre`
   ADD CONSTRAINT `livre_fk1` FOREIGN KEY (`num`) REFERENCES `eleve` (`num`) ON DELETE SET NULL ON UPDATE CASCADE;
-ALTER TABLE `chambre`
-  ADD CONSTRAINT `chambre_fk1` FOREIGN KEY (`num`) REFERENCES `eleve` (`num`) ON DELETE SET NULL ON UPDATE CASCADE;
+SET @sql = IF(@chambre_num > 0,
+  'ALTER TABLE `chambre` ADD CONSTRAINT `chambre_fk1` FOREIGN KEY (`num`) REFERENCES `eleve` (`num`) ON DELETE SET NULL ON UPDATE CASCADE',
+  'DO 0');
+PREPARE requete FROM @sql; EXECUTE requete; DEALLOCATE PREPARE requete;
 ALTER TABLE `eleve`
   ADD CONSTRAINT `Eleve_fk1` FOREIGN KEY (`no`) REFERENCES `chambre` (`no`) ON DELETE SET NULL ON UPDATE CASCADE;
 
