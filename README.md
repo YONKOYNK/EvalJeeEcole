@@ -19,6 +19,8 @@ Il faut : **JDK 21**, **Tomcat 9** (`javax.servlet`), **MySQL** (3306, ou 8889 a
 1. **Base de données** : le schéma de `data/ecole3.sql` est l'export phpMyAdmin de la base `ecole3` (MySQL 8, avec clés étrangères
    entre `chambre`, `eleve`, `livre` et `inscrit`). Si tu as déjà cette base avec tes données (par exemple dans MAMP), **ne l'exécute pas** :
    il supprime et recrée les 5 tables. Sinon : phpMyAdmin > Importer, ou `mysql -u root -p < data/ecole3.sql`.
+   Ensuite, **dans tous les cas**, créer la table des comptes : `mysql -u root -p ecole3 < data/utilisateur.sql`
+   (ce script ne touche pas aux autres tables, il peut être relancé sans risque).
 2. **Connexion** : `src/com/crea/jee/utils/DBAction.java` utilise par défaut `localhost:3306`, base `ecole3`, utilisateur `root`,
    mot de passe `root`. Avec MAMP, MySQL est sur le port **8889** : lancer Tomcat avec `-Ddb.port=8889`
    (en terminal : `export JAVA_OPTS="-Ddb.port=8889"` avant `catalina run` ; dans Eclipse : double-clic sur le serveur Tomcat >
@@ -35,6 +37,42 @@ Sans Eclipse : copier `EcoleJEE.war` dans le dossier `webapps` de Tomcat 9, dém
 
 > **Tomcat 10 ou plus récent** : ce projet utilise `javax.servlet`. Pour Tomcat 10+, il faut remplacer
 > `javax.servlet` par `jakarta.servlet` dans le contrôleur et les classes métier, et utiliser JSTL 3 (`jakarta.tags.core`).
+
+## Connexion, session et cookies
+
+Toutes les pages demandent d'être connecté. Comptes de démonstration (créés par `data/utilisateur.sql`) :
+
+| Identifiant | Mot de passe | Rôle |
+|---|---|---|
+| `admin` | `admin123` | Administrateur |
+| `user` | `user123` | Utilisateur |
+
+| Élément | Où | Rôle |
+|---|---|---|
+| `FiltreAuthentification` | `controleur/` | Filtre `@WebFilter("/*")` : sans session, toute page renvoie vers `/connexion` (sauf `/connexion` et `/css/`). La page demandée est gardée pour y revenir après la connexion. Les pages protégées sont envoyées avec `Cache-Control: no-store`. |
+| `ConnexionControleur` | `controleur/` | `GET /connexion` affiche le formulaire, `POST /connexion` connecte, `POST /deconnexion` invalide la session. |
+| `ConnexionMetier` | `metier/` | Vérifie l'identifiant et le mot de passe (service, sans session ni cookie). |
+| `UtilisateurDAO`, `Utilisateur` | `dao/`, `models/` | Table `utilisateur` (login, empreinte du mot de passe, rôle `ADMIN` / `UTILISATEUR`). |
+| `MotDePasse` | `utils/` | Hachage PBKDF2-SHA256 avec sel aléatoire (jamais de mot de passe en clair en base). |
+
+**Session (`HttpSession`)** : `utilisateur` (compte connecté, sans mot de passe), `heureConnexion`,
+`derniereConnexion`, `pageDemandee`. Elle expire après 30 minutes d'inactivité (`web.xml`). À chaque connexion,
+l'ancienne session est invalidée et une nouvelle est créée (protection contre la fixation de session).
+
+**Cookies** (tous `HttpOnly`, limités au chemin de l'application) :
+
+| Cookie | Contenu | Durée | Usage |
+|---|---|---|---|
+| `JSESSIONID` | identifiant de session (Tomcat) | fermeture du navigateur | lien avec la session, supprimé à la déconnexion |
+| `ecole_login` | identifiant | 30 jours | « Se souvenir de moi » : pré-remplit le formulaire ; effacé si la case est décochée |
+| `ecole_derniere_connexion` | date de la dernière connexion | 1 an | affiche « connexion précédente le… » sur l'accueil |
+
+Pour créer un autre compte, calculer l'empreinte de son mot de passe puis l'insérer :
+
+```
+java -cp build/classes com.crea.jee.utils.MotDePasse monMotDePasse
+INSERT INTO utilisateur (login, motdepasse, role) VALUES ('nouveau', '<empreinte affichée>', 'UTILISATEUR');
+```
 
 ## Fonctionnement : le paramètre `idaction`
 
