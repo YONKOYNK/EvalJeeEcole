@@ -1,0 +1,129 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Projet Maven de l'application EcoleJEE (WAR pour Tomcat 9, Java 21).
+
+    mvn package                                   -> target/EcoleJEE.war (tests JUnit non lancés : ils demandent une base)
+    mvn test -DskipTests=false -Ddb.name=ecole_test   -> lance les 22 tests JUnit sur une base de test
+
+  Sans Maven installé : docker run (voir README, section « Maven »), ou Docker Compose, qui compile avec Maven.
+
+  Le projet garde l'arborescence d'Eclipse (Dynamic Web Project) : sources Java dans src/, pages web dans WebContent/.
+  Ce fichier indique simplement ces dossiers à Maven, ce qui permet d'ouvrir le projet indifféremment dans Eclipse
+  (Existing Projects ou Existing Maven Projects), IntelliJ ou VS Code.
+-->
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <groupId>com.crea.jee</groupId>
+    <artifactId>EcoleJEE</artifactId>
+    <version>1.0.0</version>
+    <packaging>war</packaging>
+
+    <name>EcoleJEE</name>
+    <description>Gestion d'école : application web JEE en MVC2 (servlet, métier, DAO JDBC, JSP/JSTL)</description>
+
+    <properties>
+        <maven.compiler.release>21</maven.compiler.release>
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+        <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
+        <!-- les tests JUnit travaillent sur une vraie base MySQL : ils ne sont lancés que sur demande (-DskipTests=false) -->
+        <skipTests>true</skipTests>
+        <junit.version>5.10.2</junit.version>
+    </properties>
+
+    <dependencies>
+        <!-- API Servlet 4 (javax.servlet) : fournie par Tomcat 9, donc pas incluse dans le WAR -->
+        <dependency>
+            <groupId>javax.servlet</groupId>
+            <artifactId>javax.servlet-api</artifactId>
+            <version>4.0.1</version>
+            <scope>provided</scope>
+        </dependency>
+        <!-- Pilote JDBC MySQL -->
+        <dependency>
+            <groupId>com.mysql</groupId>
+            <artifactId>mysql-connector-j</artifactId>
+            <version>9.1.0</version>
+            <exclusions>
+                <!-- protobuf ne sert qu'à l'API X DevAPI de MySQL, inutilisée ici : on ne l'embarque pas -->
+                <exclusion>
+                    <groupId>com.google.protobuf</groupId>
+                    <artifactId>protobuf-java</artifactId>
+                </exclusion>
+            </exclusions>
+        </dependency>
+        <!-- JSTL 1.2 (balises c:, fmt:, fn:) pour les JSP -->
+        <dependency>
+            <groupId>org.apache.taglibs</groupId>
+            <artifactId>taglibs-standard-spec</artifactId>
+            <version>1.2.5</version>
+        </dependency>
+        <dependency>
+            <groupId>org.apache.taglibs</groupId>
+            <artifactId>taglibs-standard-impl</artifactId>
+            <version>1.2.5</version>
+        </dependency>
+        <!-- Tests unitaires -->
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter</artifactId>
+            <version>${junit.version}</version>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <finalName>EcoleJEE</finalName>
+        <!-- arborescence Eclipse : les sources (et les tests, dans le paquetage com.crea.jee.test) sont dans src/ -->
+        <sourceDirectory>src</sourceDirectory>
+        <testSourceDirectory>src</testSourceDirectory>
+
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-compiler-plugin</artifactId>
+                <version>3.13.0</version>
+                <configuration>
+                    <!-- code de l'application : tout sauf les tests -->
+                    <excludes>
+                        <exclude>com/crea/jee/test/**</exclude>
+                    </excludes>
+                    <!-- tests : seulement le paquetage com.crea.jee.test -->
+                    <testIncludes>
+                        <testInclude>com/crea/jee/test/**</testInclude>
+                    </testIncludes>
+                    <compilerArgs>
+                        <arg>-Xlint:deprecation</arg>
+                    </compilerArgs>
+                </configuration>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <version>3.2.5</version>
+                <configuration>
+                    <includes>
+                        <include>**/*Test.java</include>
+                    </includes>
+                    <!-- MainTest est un programme de démonstration (méthode main), pas une classe de tests JUnit -->
+                    <excludes>
+                        <exclude>**/MainTest.java</exclude>
+                    </excludes>
+                </configuration>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-war-plugin</artifactId>
+                <version>3.4.0</version>
+                <configuration>
+                    <!-- pages JSP, CSS, web.xml : dossier WebContent d'Eclipse -->
+                    <warSourceDirectory>WebContent</warSourceDirectory>
+                    <!-- classes compilées par Eclipse éventuellement présentes : Maven met les siennes -->
+                    <warSourceExcludes>WEB-INF/classes/**</warSourceExcludes>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
+</project>
