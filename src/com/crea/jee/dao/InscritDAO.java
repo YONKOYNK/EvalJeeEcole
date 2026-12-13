@@ -25,7 +25,7 @@ public class InscritDAO {
             // setFloat n'accepte pas null : on utilise setNull si l'élève n'a pas encore de note
             if (i.getNote() != null) ps.setFloat(3, i.getNote()); else ps.setNull(3, Types.FLOAT);
             ps.executeUpdate();
-        } catch (SQLException ex) { ex.printStackTrace(); }
+        } catch (SQLException ex) { throw new DAOException(ex); }
     }
 
     /**
@@ -36,7 +36,7 @@ public class InscritDAO {
     public void deleteInscription(String num, String code) {
         try (PreparedStatement ps = conn.prepareStatement("DELETE FROM inscrit WHERE num = ? AND code = ?")) {
             ps.setString(1, num); ps.setString(2, code); ps.executeUpdate();
-        } catch (SQLException ex) { ex.printStackTrace(); }
+        } catch (SQLException ex) { throw new DAOException(ex); }
     }
 
     /** @return la liste de toutes les inscriptions */
@@ -49,7 +49,7 @@ public class InscritDAO {
                 if (rs.wasNull()) note = null;
                 list.add(new Inscrit(rs.getString("code"), rs.getString("num"), note));
             }
-        } catch (SQLException ex) { ex.printStackTrace(); }
+        } catch (SQLException ex) { throw new DAOException(ex); }
         return list;
     }
 
@@ -62,7 +62,7 @@ public class InscritDAO {
     public void updateNote(String num, String code, float note) {
         try (PreparedStatement ps = conn.prepareStatement("UPDATE inscrit SET note = ? WHERE num = ? AND code = ?")) {
             ps.setFloat(1, note); ps.setString(2, num); ps.setString(3, code); ps.executeUpdate();
-        } catch (SQLException ex) { ex.printStackTrace(); }
+        } catch (SQLException ex) { throw new DAOException(ex); }
     }
 
     // --- Méthodes ajoutées pour la version web ---
@@ -78,7 +78,7 @@ public class InscritDAO {
             ps.setString(1, num); ps.setString(2, code);
             ResultSet rs = ps.executeQuery();
             if (rs.next()) return extractInscrit(rs);
-        } catch (SQLException ex) { ex.printStackTrace(); }
+        } catch (SQLException ex) { throw new DAOException(ex); }
         return null;
     }
 
@@ -93,7 +93,7 @@ public class InscritDAO {
             ps.setString(1, num);
             ResultSet rs = ps.executeQuery();
             while (rs.next()) list.add(extractInscrit(rs));
-        } catch (SQLException ex) { ex.printStackTrace(); }
+        } catch (SQLException ex) { throw new DAOException(ex); }
         return list;
     }
 
@@ -108,7 +108,7 @@ public class InscritDAO {
             ps.setString(1, code);
             ResultSet rs = ps.executeQuery();
             while (rs.next()) list.add(extractInscrit(rs));
-        } catch (SQLException ex) { ex.printStackTrace(); }
+        } catch (SQLException ex) { throw new DAOException(ex); }
         return list;
     }
 

@@ -95,7 +95,7 @@ public class StatistiquesDAO {
                     resultat.add(ligne);
                 }
             }
-        } catch (SQLException ex) { ex.printStackTrace(); }
+        } catch (SQLException ex) { throw new DAOException(ex); }
         return resultat;
     }
 }

@@ -139,7 +139,7 @@ public abstract class BasePanel extends JPanel {
 
     /**
      * Ajoute un bouton d'action.
-     * Les erreurs de saisie (champ vide, nombre invalide...) sont interceptées
+     * Les erreurs de saisie (champ vide, nombre invalide...) et les erreurs SQL sont interceptées
      * ici et affichées à l'utilisateur dans une boîte de dialogue.
      */
     protected void ajouterBouton(String texte, Runnable action) {
@@ -148,6 +148,9 @@ public abstract class BasePanel extends JPanel {
             try {
                 action.run();
             } catch (IllegalArgumentException ex) {
+                erreur(ex.getMessage());
+            } catch (com.crea.jee.dao.DAOException ex) {
+                // erreur SQL remontée par un DAO (contrainte non respectée, base arrêtée...)
                 erreur(ex.getMessage());
             }
         });

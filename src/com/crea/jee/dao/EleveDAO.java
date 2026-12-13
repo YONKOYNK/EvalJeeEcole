@@ -27,7 +27,7 @@ public class EleveDAO {
             if (e.getAge() != null) ps.setInt(4, e.getAge()); else ps.setNull(4, Types.INTEGER);
             ps.setString(5, e.getAdresse());
             ps.executeUpdate();
-        } catch (SQLException ex) { ex.printStackTrace(); }
+        } catch (SQLException ex) { throw new DAOException(ex); }
     }
 
     /**
@@ -40,7 +40,7 @@ public class EleveDAO {
             ps.setString(1, num);
             ResultSet rs = ps.executeQuery();
             if (rs.next()) return extractEleve(rs);
-        } catch (SQLException ex) { ex.printStackTrace(); }
+        } catch (SQLException ex) { throw new DAOException(ex); }
         return null;
     }
 
@@ -49,7 +49,7 @@ public class EleveDAO {
         List<Eleve> list = new ArrayList<>();
         try (Statement st = conn.createStatement(); ResultSet rs = st.executeQuery("SELECT * FROM eleve")) {
             while (rs.next()) list.add(extractEleve(rs));
-        } catch (SQLException ex) { ex.printStackTrace(); }
+        } catch (SQLException ex) { throw new DAOException(ex); }
         return list;
     }
 
@@ -60,7 +60,7 @@ public class EleveDAO {
     public void deleteEleve(String num) {
         try (PreparedStatement ps = conn.prepareStatement("DELETE FROM eleve WHERE num = ?")) {
             ps.setString(1, num); ps.executeUpdate();
-        } catch (SQLException ex) { ex.printStackTrace(); }
+        } catch (SQLException ex) { throw new DAOException(ex); }
     }
 
     /**
@@ -71,7 +71,7 @@ public class EleveDAO {
     public void updateAdresse(String num, String nouvelleAdresse) {
         try (PreparedStatement ps = conn.prepareStatement("UPDATE eleve SET adresse = ? WHERE num = ?")) {
             ps.setString(1, nouvelleAdresse); ps.setString(2, num); ps.executeUpdate();
-        } catch (SQLException ex) { ex.printStackTrace(); }
+        } catch (SQLException ex) { throw new DAOException(ex); }
     }
 
     /**
@@ -82,7 +82,7 @@ public class EleveDAO {
     public void updateNum(String oldNum, String newNum) {
         try (PreparedStatement ps = conn.prepareStatement("UPDATE eleve SET num = ? WHERE num = ?")) {
             ps.setString(1, newNum); ps.setString(2, oldNum); ps.executeUpdate();
-        } catch (SQLException ex) { ex.printStackTrace(); }
+        } catch (SQLException ex) { throw new DAOException(ex); }
     }
 
     /**
@@ -109,7 +109,7 @@ public class EleveDAO {
             ps.setString(1, nom);
             ResultSet rs = ps.executeQuery();
             while (rs.next()) list.add(extractEleve(rs));
-        } catch (SQLException ex) { ex.printStackTrace(); }
+        } catch (SQLException ex) { throw new DAOException(ex); }
         return list;
     }
 
@@ -124,7 +124,7 @@ public class EleveDAO {
             ps.setString(3, e.getAdresse());
             ps.setString(4, e.getNum());
             ps.executeUpdate();
-        } catch (SQLException ex) { ex.printStackTrace(); }
+        } catch (SQLException ex) { throw new DAOException(ex); }
     }
 
     /**
@@ -137,6 +137,6 @@ public class EleveDAO {
             if (no != null) ps.setInt(1, no); else ps.setNull(1, Types.INTEGER);
             ps.setString(2, num);
             ps.executeUpdate();
-        } catch (SQLException ex) { ex.printStackTrace(); }
+        } catch (SQLException ex) { throw new DAOException(ex); }
     }
 }

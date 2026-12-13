@@ -24,7 +24,7 @@ public class UtilisateurDAO {
             try (ResultSet rs = ps.executeQuery()) {
                 if (rs.next()) return extraire(rs, true);
             }
-        } catch (SQLException ex) { ex.printStackTrace(); }
+        } catch (SQLException ex) { throw new DAOException(ex); }
         return null;
     }
 
@@ -34,7 +34,7 @@ public class UtilisateurDAO {
         try (Statement st = conn.createStatement();
              ResultSet rs = st.executeQuery("SELECT login, role FROM utilisateur ORDER BY role, login")) {
             while (rs.next()) list.add(extraire(rs, false));
-        } catch (SQLException ex) { ex.printStackTrace(); }
+        } catch (SQLException ex) { throw new DAOException(ex); }
         return list;
     }
 
@@ -43,7 +43,7 @@ public class UtilisateurDAO {
         try (Statement st = conn.createStatement();
              ResultSet rs = st.executeQuery("SELECT COUNT(*) FROM utilisateur WHERE role = 'ADMIN'")) {
             if (rs.next()) return rs.getInt(1);
-        } catch (SQLException ex) { ex.printStackTrace(); }
+        } catch (SQLException ex) { throw new DAOException(ex); }
         return 0;
     }
 
@@ -55,7 +55,7 @@ public class UtilisateurDAO {
         try (PreparedStatement ps = conn.prepareStatement("INSERT INTO utilisateur (login, motdepasse, role) VALUES (?, ?, ?)")) {
             ps.setString(1, u.getLogin()); ps.setString(2, u.getMotDePasse()); ps.setString(3, u.getRole().name());
             ps.executeUpdate();
-        } catch (SQLException ex) { ex.printStackTrace(); }
+        } catch (SQLException ex) { throw new DAOException(ex); }
     }
 
     /**
@@ -66,7 +66,7 @@ public class UtilisateurDAO {
     public void updateRole(String login, Utilisateur.Role role) {
         try (PreparedStatement ps = conn.prepareStatement("UPDATE utilisateur SET role = ? WHERE login = ?")) {
             ps.setString(1, role.name()); ps.setString(2, login); ps.executeUpdate();
-        } catch (SQLException ex) { ex.printStackTrace(); }
+        } catch (SQLException ex) { throw new DAOException(ex); }
     }
 
     /**
@@ -77,7 +77,7 @@ public class UtilisateurDAO {
     public void updateMotDePasse(String login, String empreinte) {
         try (PreparedStatement ps = conn.prepareStatement("UPDATE utilisateur SET motdepasse = ? WHERE login = ?")) {
             ps.setString(1, empreinte); ps.setString(2, login); ps.executeUpdate();
-        } catch (SQLException ex) { ex.printStackTrace(); }
+        } catch (SQLException ex) { throw new DAOException(ex); }
     }
 
     /**
@@ -87,7 +87,7 @@ public class UtilisateurDAO {
     public void deleteUtilisateur(String login) {
         try (PreparedStatement ps = conn.prepareStatement("DELETE FROM utilisateur WHERE login = ?")) {
             ps.setString(1, login); ps.executeUpdate();
-        } catch (SQLException ex) { ex.printStackTrace(); }
+        } catch (SQLException ex) { throw new DAOException(ex); }
     }
 
     // construit un Utilisateur à partir de la ligne courante (avec ou sans l'empreinte du mot de passe)

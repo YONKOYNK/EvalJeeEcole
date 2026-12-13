@@ -26,7 +26,7 @@ public class LivreDAO {
             ps.setString(3, l.getTitre());
             ps.setDate(4, l.getDatePret());
             ps.executeUpdate();
-        } catch (SQLException ex) { ex.printStackTrace(); }
+        } catch (SQLException ex) { throw new DAOException(ex); }
     }
 
     /**
@@ -39,7 +39,7 @@ public class LivreDAO {
             ps.setString(1, cote);
             ResultSet rs = ps.executeQuery();
             if (rs.next()) return extractLivre(rs);
-        } catch (SQLException ex) { ex.printStackTrace(); }
+        } catch (SQLException ex) { throw new DAOException(ex); }
         return null;
     }
 
@@ -68,7 +68,7 @@ public class LivreDAO {
     public void deleteLivre(String cote) {
         try (PreparedStatement ps = conn.prepareStatement("DELETE FROM livre WHERE cote = ?")) {
             ps.setString(1, cote); ps.executeUpdate();
-        } catch (SQLException ex) { ex.printStackTrace(); }
+        } catch (SQLException ex) { throw new DAOException(ex); }
     }
 
     /**
@@ -79,7 +79,7 @@ public class LivreDAO {
     public void updateEmprunteur(String cote, String num) {
         try (PreparedStatement ps = conn.prepareStatement("UPDATE livre SET num = ? WHERE cote = ?")) {
             ps.setString(1, num); ps.setString(2, cote); ps.executeUpdate();
-        } catch (SQLException ex) { ex.printStackTrace(); }
+        } catch (SQLException ex) { throw new DAOException(ex); }
     }
 
     /**
@@ -90,7 +90,7 @@ public class LivreDAO {
     public void updateTitre(String cote, String titre) {
         try (PreparedStatement ps = conn.prepareStatement("UPDATE livre SET titre = ? WHERE cote = ?")) {
             ps.setString(1, titre); ps.setString(2, cote); ps.executeUpdate();
-        } catch (SQLException ex) { ex.printStackTrace(); }
+        } catch (SQLException ex) { throw new DAOException(ex); }
     }
 
     /**
@@ -105,7 +105,7 @@ public class LivreDAO {
             if (param != null) ps.setString(1, param);
             ResultSet rs = ps.executeQuery();
             while (rs.next()) list.add(extractLivre(rs));
-        } catch (SQLException ex) { ex.printStackTrace(); }
+        } catch (SQLException ex) { throw new DAOException(ex); }
         return list;
     }
 
@@ -128,6 +128,6 @@ public class LivreDAO {
             ps.setDate(2, datePret);
             ps.setString(3, cote);
             ps.executeUpdate();
-        } catch (SQLException ex) { ex.printStackTrace(); }
+        } catch (SQLException ex) { throw new DAOException(ex); }
     }
 }

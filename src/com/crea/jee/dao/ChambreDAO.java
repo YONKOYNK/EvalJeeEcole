@@ -25,7 +25,7 @@ public class ChambreDAO {
             if (c.getNum() != null) ps.setString(2, c.getNum()); else ps.setNull(2, Types.VARCHAR);
             ps.setFloat(3, c.getPrix());
             ps.executeUpdate();
-        } catch (SQLException ex) { ex.printStackTrace(); }
+        } catch (SQLException ex) { throw new DAOException(ex); }
     }
 
     /**
@@ -38,7 +38,7 @@ public class ChambreDAO {
             ps.setInt(1, no);
             ResultSet rs = ps.executeQuery();
             if (rs.next()) return extractChambre(rs);
-        } catch (SQLException ex) { ex.printStackTrace(); }
+        } catch (SQLException ex) { throw new DAOException(ex); }
         return null;
     }
 
@@ -52,7 +52,7 @@ public class ChambreDAO {
             ps.setString(1, num);
             ResultSet rs = ps.executeQuery();
             if (rs.next()) return extractChambre(rs);
-        } catch (SQLException ex) { ex.printStackTrace(); }
+        } catch (SQLException ex) { throw new DAOException(ex); }
         return null;
     }
 
@@ -63,7 +63,7 @@ public class ChambreDAO {
     public void deleteChambre(int no) {
         try (PreparedStatement ps = conn.prepareStatement("DELETE FROM chambre WHERE no = ?")) {
             ps.setInt(1, no); ps.executeUpdate();
-        } catch (SQLException ex) { ex.printStackTrace(); }
+        } catch (SQLException ex) { throw new DAOException(ex); }
     }
 
     /**
@@ -74,7 +74,7 @@ public class ChambreDAO {
     public void updateOccupant(int no, String num) {
         try (PreparedStatement ps = conn.prepareStatement("UPDATE chambre SET num = ? WHERE no = ?")) {
             ps.setString(1, num); ps.setInt(2, no); ps.executeUpdate();
-        } catch (SQLException ex) { ex.printStackTrace(); }
+        } catch (SQLException ex) { throw new DAOException(ex); }
     }
 
     /**
@@ -85,7 +85,7 @@ public class ChambreDAO {
     public void updatePrix(int no, float prix) {
         try (PreparedStatement ps = conn.prepareStatement("UPDATE chambre SET prix = ? WHERE no = ?")) {
             ps.setFloat(1, prix); ps.setInt(2, no); ps.executeUpdate();
-        } catch (SQLException ex) { ex.printStackTrace(); }
+        } catch (SQLException ex) { throw new DAOException(ex); }
     }
 
     /** @return la liste de toutes les chambres */
@@ -106,7 +106,7 @@ public class ChambreDAO {
         List<Chambre> list = new ArrayList<>();
         try (Statement st = conn.createStatement(); ResultSet rs = st.executeQuery(query)) {
             while (rs.next()) list.add(extractChambre(rs));
-        } catch (SQLException ex) { ex.printStackTrace(); }
+        } catch (SQLException ex) { throw new DAOException(ex); }
         return list;
     }
 
