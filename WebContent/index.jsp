@@ -15,7 +15,7 @@
 <div class="tuiles">
 	<div class="tuile"><h2>Élèves</h2><p>Fiches, recherche, ajout, modification.</p>
 		<app:lien idaction="getallEleves" libelle="Voir les élèves" classe="bouton" /></div>
-	<div class="tuile"><h2>Chambres</h2><p>Chambres libres et occupées, prix.</p>
+	<div class="tuile"><h2>Chambres</h2><p>Chambres, places libres, occupants et prix.</p>
 		<app:lien idaction="getallChambres" libelle="Voir les chambres" classe="bouton" /></div>
 	<div class="tuile"><h2>Livres</h2><p>Bibliothèque, emprunts et retours.</p>
 		<app:lien idaction="getallLivres" libelle="Voir les livres" classe="bouton" /></div>

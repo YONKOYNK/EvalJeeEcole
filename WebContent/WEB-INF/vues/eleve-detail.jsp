@@ -14,7 +14,7 @@
 <div class="barre">
 	<app:lien idaction="formupdateeleve" libelle="Modifier" classe="bouton" n1="numelev" v1="${eleve.num}" />
 	<app:bouton idaction="deleteEleve" libelle="Supprimer" classe="bouton-danger" n1="numelev" v1="${eleve.num}"
-		confirmation="Supprimer cet élève ? Sa chambre sera libérée, ses livres rendus et ses inscriptions supprimées." />
+		confirmation="Supprimer cet élève ? Sa place en chambre sera libérée, ses livres rendus et ses inscriptions supprimées." />
 	<app:lien idaction="getallEleves" libelle="Retour à la liste" classe="bouton bouton-clair" />
 </div>
 
@@ -24,7 +24,12 @@
 	<c:when test="${empty chambre}"><p class="vide">Cet élève n'a pas de chambre.</p></c:when>
 	<c:otherwise>
 		<p>Chambre n° <app:lien idaction="getchambrebyno" libelle="${chambre.no}" n1="nochambre" v1="${chambre.no}" />
-			(<fmt:formatNumber value="${chambre.prix}" maxFractionDigits="2" />)</p>
+			(<fmt:formatNumber value="${chambre.prix}" minFractionDigits="2" maxFractionDigits="2" />) · occupation : <app:occupation chambre="${chambre}" /></p>
+		<c:if test="${not empty colocataires}">
+			<p>Partagée avec :
+				<c:forEach items="${colocataires}" var="co" varStatus="etat"><app:lien idaction="getelevebynum" libelle="${co.nom}" n1="numelev" v1="${co.num}" /><c:if test="${not etat.last}">, </c:if></c:forEach>
+			</p>
+		</c:if>
 	</c:otherwise>
 </c:choose>
 <c:if test="${admin}">
@@ -32,12 +37,12 @@
 		<input type="hidden" name="idaction" value="updateChambreEleve" />
 		<input type="hidden" name="numelev" value="<c:out value='${eleve.num}'/>" />
 		<c:choose>
-			<c:when test="${empty chambresLibres}"><span class="info">Aucune chambre libre.</span></c:when>
+			<c:when test="${empty chambresLibres}"><span class="info">Aucune autre chambre n'a de place libre.</span></c:when>
 			<c:otherwise>
 				<label><c:out value="${empty chambre ? 'Attribuer la chambre' : 'Changer pour la chambre'}" />
 					<select name="nochambre" required>
-						<option value="">— chambre libre —</option>
-						<c:forEach items="${chambresLibres}" var="cl"><option value="${cl.no}">n° <c:out value="${cl.no}" /> (<fmt:formatNumber value="${cl.prix}" maxFractionDigits="2" />)</option></c:forEach>
+						<option value="">— chambre avec une place libre —</option>
+						<c:forEach items="${chambresLibres}" var="cl"><option value="${cl.no}">n° <c:out value="${cl.no}" /> · <fmt:formatNumber value="${cl.prix}" minFractionDigits="2" maxFractionDigits="2" /> · <c:out value="${cl.placesLibres}" /> place(s) libre(s) sur <c:out value="${cl.capacite}" /></option></c:forEach>
 					</select>
 				</label>
 				<button type="submit" class="bouton"><c:out value="${empty chambre ? 'Attribuer' : 'Changer'}" /></button>
@@ -45,11 +50,11 @@
 		</c:choose>
 	</form>
 	<c:if test="${not empty chambre}">
-		<form method="post" action="<c:out value='${controleur}'/>" class="association" onsubmit="return confirm('Libérer la chambre de cet élève ?');">
+		<form method="post" action="<c:out value='${controleur}'/>" class="association" onsubmit="return confirm('Retirer cet élève de sa chambre ?');">
 			<input type="hidden" name="idaction" value="updateChambreEleve" />
 			<input type="hidden" name="numelev" value="<c:out value='${eleve.num}'/>" />
 			<input type="hidden" name="nochambre" value="" />
-			<button type="submit" class="bouton bouton-clair">Libérer la chambre</button>
+			<button type="submit" class="bouton bouton-clair">Quitter la chambre</button>
 		</form>
 	</c:if>
 </c:if>

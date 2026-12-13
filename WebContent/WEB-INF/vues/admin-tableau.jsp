@@ -19,10 +19,11 @@
 		<span class="kpi-detail"><c:out value="${chiffres.elevesSansChambre}" /> sans chambre</span>
 	</div>
 	<div class="kpi">
-		<span class="kpi-libelle">Chambres occupées</span>
-		<span class="kpi-valeur"><c:out value="${chiffres.nbChambresOccupees}" /> / <c:out value="${chiffres.nbChambres}" /></span>
+		<span class="kpi-libelle">Places occupées</span>
+		<span class="kpi-valeur"><c:out value="${chiffres.nbPlacesOccupees}" /> / <c:out value="${chiffres.nbPlaces}" /></span>
 		<div class="jauge" role="progressbar" aria-valuenow="${tauxOccupation}" aria-valuemin="0" aria-valuemax="100"><span style="width: ${tauxOccupation}%"></span></div>
-		<span class="kpi-detail"><c:out value="${tauxOccupation}" /> % d'occupation</span>
+		<span class="kpi-detail"><c:out value="${tauxOccupation}" /> % d'occupation ·
+			<c:out value="${chiffres.nbChambresOccupees}" /> chambre(s) occupée(s) sur <c:out value="${chiffres.nbChambres}" /></span>
 	</div>
 	<div class="kpi">
 		<span class="kpi-libelle">Loyers des chambres occupées</span>

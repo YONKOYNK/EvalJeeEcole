@@ -17,14 +17,12 @@
 		</c:otherwise>
 	</c:choose>
 	<label>Prix * <input type="text" name="prixchambre" inputmode="decimal" value="<c:if test='${chambre.prix > 0}'><c:out value='${chambre.prix}'/></c:if>" required /></label>
-	<label>Occupant
-		<select name="occupant">
-			<option value="">(chambre libre)</option>
-			<c:forEach items="${eleves}" var="e">
-				<option value="<c:out value='${e.num}'/>" ${e.num == chambre.num ? 'selected' : ''}><c:out value="${e.num}" /> : <c:out value="${e.nom}" /></option>
-			</c:forEach>
-		</select>
-	</label>
+	<label>Capacité (nombre de places, 1 à 10) *
+		<input type="number" name="capacitechambre" min="1" max="10" value="<c:out value='${chambre.capacite}'/>" required /></label>
+	<c:choose>
+		<c:when test="${modeAjout}"><p class="info">Les occupants s'affectent ensuite depuis la fiche de la chambre ou celle de l'élève.</p></c:when>
+		<c:when test="${chambre.nbOccupants > 0}"><p class="info">Occupants actuels : <c:out value="${chambre.nbOccupants}" /> (la capacité ne peut pas être plus petite).</p></c:when>
+	</c:choose>
 	<div class="barre">
 		<button type="submit" class="bouton">Enregistrer</button>
 		<app:lien idaction="getallChambres" libelle="Annuler" classe="bouton bouton-clair" />

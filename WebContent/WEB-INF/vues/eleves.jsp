@@ -63,7 +63,7 @@
 				<app:lien idaction="getelevebynum" libelle="Fiche" n1="numelev" v1="${e.num}" />
 				<app:lien idaction="formupdateeleve" libelle="Modifier" n1="numelev" v1="${e.num}" />
 				<app:bouton idaction="deleteEleve" libelle="Supprimer" classe="bouton-danger" n1="numelev" v1="${e.num}"
-					confirmation="Supprimer cet élève ? Sa chambre sera libérée, ses livres rendus et ses inscriptions supprimées." />
+					confirmation="Supprimer cet élève ? Sa place en chambre sera libérée, ses livres rendus et ses inscriptions supprimées." />
 			</td>
 		</tr>
 	</c:forEach>
