@@ -67,6 +67,14 @@ public class StatistiquesDAOJdbc implements StatistiquesDAO {
      * @param sql requête avec des paramètres « ? »
      * @param parametres valeurs des paramètres, dans l'ordre
      */
+    // Le pilote MySQL rend les DATETIME en java.time.LocalDateTime, que <fmt:formatDate> (JSTL) ne sait pas
+    // afficher : on les convertit en java.sql.Timestamp (une java.util.Date), comme le fait ResultSet.getTimestamp.
+    private static Object valeur(Object brute) {
+        if (brute instanceof java.time.LocalDateTime) return Timestamp.valueOf((java.time.LocalDateTime) brute);
+        if (brute instanceof java.time.LocalDate) return Date.valueOf((java.time.LocalDate) brute);
+        return brute;
+    }
+
     private List<Map<String, Object>> lignes(String sql, Object... parametres) {
         List<Map<String, Object>> resultat = new ArrayList<>();
         try (PreparedStatement ps = conn.prepareStatement(sql)) {
@@ -75,7 +83,7 @@ public class StatistiquesDAOJdbc implements StatistiquesDAO {
                 ResultSetMetaData meta = rs.getMetaData();
                 while (rs.next()) {
                     Map<String, Object> ligne = new LinkedHashMap<>();
-                    for (int c = 1; c <= meta.getColumnCount(); c++) ligne.put(meta.getColumnLabel(c), rs.getObject(c));
+                    for (int c = 1; c <= meta.getColumnCount(); c++) ligne.put(meta.getColumnLabel(c), valeur(rs.getObject(c)));
                     resultat.add(ligne);
                 }
             }
