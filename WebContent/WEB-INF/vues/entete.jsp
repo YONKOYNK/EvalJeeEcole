@@ -1,0 +1,24 @@
+<%@ page contentType="text/html;charset=UTF-8" %>
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gestion de l'école</title>
+<link rel="stylesheet" href="${pageContext.request.contextPath}/css/style.css">
+</head>
+<body>
+<header>
+	<a class="logo" href="${pageContext.request.contextPath}/index.jsp">Gestion de l'école</a>
+	<nav>
+		<app:lien idaction="getallEleves" libelle="Élèves" classe="menu" />
+		<app:lien idaction="getallChambres" libelle="Chambres" classe="menu" />
+		<app:lien idaction="getallLivres" libelle="Livres" classe="menu" />
+		<app:lien idaction="getallUvs" libelle="UV" classe="menu" />
+		<app:lien idaction="getallInscriptions" libelle="Inscriptions" classe="menu" />
+	</nav>
+</header>
+<main>
+<%-- messages placés par la couche métier : "message" (succès) et "erreur" --%>
+<c:if test="${not empty message}"><p class="alerte succes"><c:out value="${message}" /></p></c:if>
+<c:if test="${not empty erreur}"><p class="alerte erreur"><c:out value="${erreur}" /></p></c:if>

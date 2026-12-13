@@ -1,0 +1,268 @@
+package com.crea.jee.metier;
+
+import java.util.List;
+
+import javax.servlet.http.HttpServletRequest;
+
+import com.crea.jee.dao.ChambreDAO;
+import com.crea.jee.dao.EleveDAO;
+import com.crea.jee.dao.InscritDAO;
+import com.crea.jee.dao.LivreDAO;
+import com.crea.jee.models.Chambre;
+import com.crea.jee.models.Eleve;
+import com.crea.jee.models.Inscrit;
+import com.crea.jee.models.Livre;
+
+/**
+ * Traitement métier des actions sur les élèves : liste, recherche, fiche, ajout, modification, suppression.
+ * <p>
+ * Chaque méthode {@code process...} reçoit la requête, appelle les DAO et renvoie
+ * le chemin de la page JSP à afficher.
+ */
+public class EleveMetier extends Metier {
+
+	private static final String PAGE_LISTE = VUES + "eleves.jsp";
+	private static final String PAGE_FORMULAIRE = VUES + "eleve-form.jsp";
+	private static final String PAGE_FICHE = VUES + "eleve-detail.jsp";
+
+	/** Affiche tous les élèves. */
+	public static String processGetAll(HttpServletRequest request) {
+		if (!ouvrir(request)) {
+			return PAGE_ERREUR;
+		}
+		try {
+			request.setAttribute("eleves", new EleveDAO().getAllEleves());
+			request.setAttribute("titre", "Tous les élèves");
+			return PAGE_LISTE;
+		} finally {
+			fermer();
+		}
+	}
+
+	/** Recherche un élève par son numéro ({@code numelev}) et affiche sa fiche. */
+	public static String processGetByNum(HttpServletRequest request) {
+		if (!ouvrir(request)) {
+			return PAGE_ERREUR;
+		}
+		try {
+			String num = Saisie.texte(request.getParameter("numelev"));
+			if (num == null) {
+				erreur(request, "Saisissez le numéro d'un élève.");
+				return listeApresMessage(request);
+			}
+			return afficherFiche(request, num);
+		} finally {
+			fermer();
+		}
+	}
+
+	/** Recherche les élèves par nom ({@code nomelev}). */
+	public static String processGetByNom(HttpServletRequest request) {
+		if (!ouvrir(request)) {
+			return PAGE_ERREUR;
+		}
+		try {
+			String nom = Saisie.texte(request.getParameter("nomelev"));
+			if (nom == null) {
+				erreur(request, "Saisissez un nom.");
+				return listeApresMessage(request);
+			}
+			List<Eleve> trouves = new EleveDAO().getElevesByNom(nom);
+			request.setAttribute("eleves", trouves);
+			request.setAttribute("titre", "Élèves nommés « " + nom + " » : " + trouves.size() + " résultat(s)");
+			return PAGE_LISTE;
+		} finally {
+			fermer();
+		}
+	}
+
+	/** Affiche le formulaire d'ajout (vide). */
+	public static String processFormAdd(HttpServletRequest request) {
+		return PAGE_FORMULAIRE;
+	}
+
+	/** Ajoute un élève avec les champs {@code numelev}, {@code nomelev}, {@code agelev}, {@code adresselev}. */
+	public static String processAdd(HttpServletRequest request) {
+		String num = Saisie.texte(request.getParameter("numelev"));
+		String nom = Saisie.texte(request.getParameter("nomelev"));
+		String adresse = Saisie.texte(request.getParameter("adresselev"));
+		String ageTexte = Saisie.texte(request.getParameter("agelev"));
+		Integer age = Saisie.entier(ageTexte);
+
+		// on remet ce que l'utilisateur a tapé dans le formulaire s'il y a une erreur
+		Eleve saisi = new Eleve(num, null, nom, age, adresse);
+		request.setAttribute("eleve", saisi);
+		request.setAttribute("modeAjout", Boolean.TRUE);
+
+		String probleme = verifier(num, nom, adresse, ageTexte, age);
+		if (probleme != null) {
+			erreur(request, probleme);
+			return PAGE_FORMULAIRE;
+		}
+		if (!ouvrir(request)) {
+			return PAGE_ERREUR;
+		}
+		try {
+			EleveDAO dao = new EleveDAO();
+			if (dao.getEleveByNum(num) != null) {
+				erreur(request, "Un élève avec le numéro « " + num + " » existe déjà.");
+				return PAGE_FORMULAIRE;
+			}
+			dao.addEleve(saisi);
+			if (dao.getEleveByNum(num) == null) {
+				erreur(request, "L'ajout a échoué (voir la console du serveur).");
+				return PAGE_FORMULAIRE;
+			}
+			request.removeAttribute("modeAjout");
+			succes(request, "L'élève " + nom + " a bien été ajouté.");
+			return afficherFiche(request, num);
+		} finally {
+			fermer();
+		}
+	}
+
+	/** Affiche le formulaire de modification de l'élève {@code numelev}. */
+	public static String processFormUpdate(HttpServletRequest request) {
+		if (!ouvrir(request)) {
+			return PAGE_ERREUR;
+		}
+		try {
+			Eleve eleve = new EleveDAO().getEleveByNum(Saisie.texte(request.getParameter("numelev")));
+			if (eleve == null) {
+				erreur(request, "Cet élève est introuvable.");
+				return listeApresMessage(request);
+			}
+			request.setAttribute("eleve", eleve);
+			return PAGE_FORMULAIRE;
+		} finally {
+			fermer();
+		}
+	}
+
+	/** Modifie le nom, l'âge et l'adresse de l'élève {@code numelev}. */
+	public static String processUpdate(HttpServletRequest request) {
+		String num = Saisie.texte(request.getParameter("numelev"));
+		String nom = Saisie.texte(request.getParameter("nomelev"));
+		String adresse = Saisie.texte(request.getParameter("adresselev"));
+		String ageTexte = Saisie.texte(request.getParameter("agelev"));
+		Integer age = Saisie.entier(ageTexte);
+
+		Eleve saisi = new Eleve(num, null, nom, age, adresse);
+		request.setAttribute("eleve", saisi);
+
+		String probleme = verifier(num, nom, adresse, ageTexte, age);
+		if (probleme != null) {
+			erreur(request, probleme);
+			return PAGE_FORMULAIRE;
+		}
+		if (!ouvrir(request)) {
+			return PAGE_ERREUR;
+		}
+		try {
+			EleveDAO dao = new EleveDAO();
+			if (dao.getEleveByNum(num) == null) {
+				erreur(request, "Cet élève est introuvable.");
+				return listeApresMessage(request);
+			}
+			dao.updateEleve(saisi);
+			succes(request, "L'élève " + nom + " a bien été modifié.");
+			return afficherFiche(request, num);
+		} finally {
+			fermer();
+		}
+	}
+
+	/**
+	 * Supprime l'élève {@code numelev}. Avant de le supprimer, on libère sa chambre,
+	 * on rend ses livres et on supprime ses inscriptions, pour ne laisser aucune donnée orpheline.
+	 */
+	public static String processDelete(HttpServletRequest request) {
+		if (!ouvrir(request)) {
+			return PAGE_ERREUR;
+		}
+		try {
+			String num = Saisie.texte(request.getParameter("numelev"));
+			EleveDAO eleveDAO = new EleveDAO();
+			if (num == null || eleveDAO.getEleveByNum(num) == null) {
+				erreur(request, "Cet élève est introuvable.");
+				return listeApresMessage(request);
+			}
+
+			// 1. libérer la chambre
+			ChambreDAO chambreDAO = new ChambreDAO();
+			Chambre chambre = chambreDAO.getChambreByOccupant(num);
+			if (chambre != null) {
+				chambreDAO.updateOccupant(chambre.getNo(), null);
+			}
+			// 2. rendre les livres empruntés
+			LivreDAO livreDAO = new LivreDAO();
+			for (Livre livre : livreDAO.getLivresPretes(num)) {
+				livreDAO.updatePret(livre.getCote(), null, null);
+			}
+			// 3. supprimer les inscriptions
+			InscritDAO inscritDAO = new InscritDAO();
+			for (Inscrit inscrit : inscritDAO.getInscriptionsByEleve(num)) {
+				inscritDAO.deleteInscription(num, inscrit.getCode());
+			}
+			// 4. supprimer l'élève
+			eleveDAO.deleteEleve(num);
+
+			if (eleveDAO.getEleveByNum(num) != null) {
+				erreur(request, "La suppression a échoué (voir la console du serveur).");
+			} else {
+				succes(request, "L'élève a bien été supprimé.");
+			}
+			return listeApresMessage(request);
+		} finally {
+			fermer();
+		}
+	}
+
+	// --- méthodes privées ---
+
+	// vérifie les champs du formulaire ; renvoie le message d'erreur, ou null si tout est correct
+	private static String verifier(String num, String nom, String adresse, String ageTexte, Integer age) {
+		if (num == null) {
+			return "Le numéro de l'élève est obligatoire.";
+		}
+		if (num.length() > 100) {
+			return "Le numéro ne doit pas dépasser 100 caractères.";
+		}
+		if (nom == null) {
+			return "Le nom est obligatoire.";
+		}
+		if (nom.length() > 50) {
+			return "Le nom ne doit pas dépasser 50 caractères.";
+		}
+		if (ageTexte != null && (age == null || age < 1 || age > 120)) {
+			return "L'âge doit être un nombre entier entre 1 et 120.";
+		}
+		if (adresse != null && adresse.length() > 200) {
+			return "L'adresse ne doit pas dépasser 200 caractères.";
+		}
+		return null;
+	}
+
+	// charge la fiche complète d'un élève (chambre, livres, inscriptions) ; la connexion doit être ouverte
+	private static String afficherFiche(HttpServletRequest request, String num) {
+		Eleve eleve = new EleveDAO().getEleveByNum(num);
+		if (eleve == null) {
+			request.setAttribute("titre", "Élève introuvable");
+			erreur(request, "L'élève « " + num + " » est introuvable.");
+			request.setAttribute("eleves", new EleveDAO().getAllEleves());
+			return PAGE_LISTE;
+		}
+		request.setAttribute("eleve", eleve);
+		request.setAttribute("chambre", new ChambreDAO().getChambreByOccupant(num));
+		request.setAttribute("livres", new LivreDAO().getLivresPretes(num));
+		request.setAttribute("inscriptions", new InscritDAO().getInscriptionsByEleve(num));
+		return PAGE_FICHE;
+	}
+
+	// réaffiche la liste complète des élèves (le message déjà placé dans la requête reste affiché)
+	private static String listeApresMessage(HttpServletRequest request) {
+		request.setAttribute("eleves", new EleveDAO().getAllEleves());
+		request.setAttribute("titre", "Tous les élèves");
+		return PAGE_LISTE;
+	}
+}
