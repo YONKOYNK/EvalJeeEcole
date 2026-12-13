@@ -7,7 +7,7 @@ Depuis la fiche d'un élève on gère directement ses **associations** : chambre
 
 | Couche | Où | Rôle |
 |---|---|---|
-| **Modèle** | `src/com/crea/jee/models`, `dao`, `utils` | Beans, requêtes SQL (`PreparedStatement`), connexion (`DBAction`) |
+| **Modèle** | `src/com/crea/jee/models`, `dao`, `dao/jdbc`, `utils` | Beans, interfaces DAO et leur implémentation JDBC (`PreparedStatement`), connexion (`DBAction`) |
 | **Contrôleur** | `src/com/crea/jee/controleur/ControleurPrincipal.java` + `src/com/crea/jee/metier/` | La servlet lit `idaction` et appelle la classe métier correspondante |
 | **Vue** | `WebContent/WEB-INF/vues/*.jsp` | Pages affichées (JSTL, aucun scriptlet) |
 
@@ -307,9 +307,27 @@ Règles importantes :
 - Supprimer un élève libère sa chambre, rend ses livres et supprime ses inscriptions ; supprimer une UV supprime ses inscriptions
   (dans une transaction, et garanti aussi par la base : voir « Mises à jour en cascade »).
 
+## Accès aux données : interfaces DAO et fabrique
+
+Chaque table a une **interface** DAO dans `com.crea.jee.dao` (`EleveDAO`, `ChambreDAO`, `LivreDAO`, `EmpruntDAO`, `UvDAO`,
+`InscritDAO`, `UtilisateurDAO`, `StatistiquesDAO`) : c'est le contrat (méthodes documentées, constantes comme
+`EleveDAO.COLONNES_TRI`). L'implémentation JDBC est dans `com.crea.jee.dao.jdbc` (`EleveDAOJdbc`…, méthodes `@Override`).
+
+```java
+EleveDAO dao = DAOFactory.getEleveDAO();   // jamais « new EleveDAOJdbc() » en dehors de DAOFactory
+```
+
+La couche métier, le Swing et les tests ne connaissent que les interfaces. `DAOFactory` est le seul endroit qui choisit
+l'implémentation : passer à JPA, ou à des DAO factices pour tester le métier sans base, ne demande de modifier que cette
+classe (principe d'inversion des dépendances). Toute erreur SQL devient une `DAOException` (voir *Transactions* plus haut).
+
+**Tests JUnit 5** (`src/com/crea/jee/test`, 20 tests sur les DAO) : dans Eclipse, clic droit sur le dossier `test` >
+*Run As > JUnit Test*. Ils modifient la base : les lancer sur une base de test, par exemple avec `-Ddb.name=ecole_test`
+(créée avec `data/ecole3.sql` en remplaçant `ecole3` par `ecole_test`).
+
 ## Ajouter une fonctionnalité (exemple)
 
-1. Ajouter la méthode SQL dans le DAO concerné (`dao/`).
+1. Ajouter la méthode dans l'interface DAO (`dao/`) et son SQL dans l'implémentation (`dao/jdbc/`).
 2. Ajouter une méthode `process...` dans la classe métier (`metier/`) qui remplit la requête (`request.setAttribute`) et renvoie la page.
 3. Ajouter une ligne `entry("...", MaClasseMetier::processXxx)` dans la table `ACTIONS` de `ControleurPrincipal`.
 4. Créer ou compléter la JSP dans `WEB-INF/vues` et ajouter un lien `<app:lien idaction="..." libelle="..."/>`.
