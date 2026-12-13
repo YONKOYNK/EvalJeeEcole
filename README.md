@@ -33,7 +33,7 @@ Puis ouvrir <http://localhost:8080/EcoleJEE/> et se connecter avec `admin` / `ad
 
 Ce qui se passe :
 - **`db`** (image `mysql:8.4`) : au premier démarrage, MySQL crée la base `ecole3` en exécutant `data/ecole3.sql`
-  (tables + données d'exemple) puis `data/utilisateur.sql` (comptes). Les données sont gardées dans le volume
+  (les 7 tables, les comptes de connexion et les données de démonstration). Les données sont gardées dans le volume
   `db-data`. L'application s'y connecte avec un compte dédié `ecole` (droits limités à la base `ecole3`, pas root).
   La base est aussi accessible depuis la machine sur le port **3307** (pour ne pas gêner un MySQL local sur 3306).
 - **`app`** : le `Dockerfile` compile le code **dans Docker** (étape `build`), fabrique le WAR, puis le copie dans
@@ -46,13 +46,12 @@ Ce qui se passe :
 
 Il faut : **JDK 21**, **Tomcat 9** (`javax.servlet`), **MySQL** (3306, ou 8889 avec MAMP), et Eclipse for Enterprise Java.
 
-1. **Base de données** : le schéma de `data/ecole3.sql` est l'export phpMyAdmin de la base `ecole3` (MySQL 8, avec clés étrangères
-   entre `chambre`, `eleve`, `livre` et `inscrit`). Si tu as déjà cette base avec tes données (par exemple dans MAMP), **ne l'exécute pas** :
-   il supprime et recrée les tables : exécute plutôt `data/cascade.sql` puis `data/evolutions.sql`, qui ajoutent les clés
-   étrangères et la table `emprunt` en **conservant les données** (relançables sans risque).
-   Sinon : phpMyAdmin > Importer, ou `mysql -u root -p < data/ecole3.sql`.
-   Ensuite, **dans tous les cas**, créer la table des comptes : `mysql -u root -p ecole3 < data/utilisateur.sql`
-   (ce script ne touche pas aux autres tables, il peut être relancé sans risque).
+1. **Base de données** : `data/ecole3.sql` crée **toute** la base en un seul fichier (MySQL 5.7 ou 8) : les 7 tables,
+   les clés étrangères en cascade, les déclencheurs, les comptes `admin` / `user` et des données de démonstration
+   (élèves logés, livres prêtés dont un en retard, historique, notes, une UV complète).
+   `mysql -u root -p < data/ecole3.sql`, ou phpMyAdmin > *Importer*. **Il supprime et recrée les tables.**
+   Base existante dont on veut **garder les données** : exécuter plutôt `data/cascade.sql`, `data/evolutions.sql`
+   et `data/utilisateur.sql` (relançables sans risque).
 2. **Connexion** : `src/com/crea/jee/utils/DBAction.java` utilise par défaut `localhost:3306`, base `ecole3`, utilisateur `root`,
    mot de passe `root`. Avec MAMP, MySQL est sur le port **8889** : lancer Tomcat avec `-Ddb.port=8889`
    (en terminal : `export JAVA_OPTS="-Ddb.port=8889"` avant `catalina run` ; dans Eclipse : double-clic sur le serveur Tomcat >
@@ -83,8 +82,7 @@ lancer `docker compose up --build -d`. Le paramètre `restart: unless-stopped` r
 **Option 2 : WAR sur un Tomcat 9 existant.**
 1. Fabriquer le WAR (sans Eclipse ni JDK) : `docker build --target war --output build .` → `build/EcoleJEE.war`.
    Avec Eclipse : clic droit sur le projet > *Export > WAR file*.
-2. Créer la base sur le serveur MySQL : `mysql -u root -p < data/ecole3.sql`, puis
-   `mysql -u root -p ecole3 < data/utilisateur.sql`.
+2. Créer la base sur le serveur MySQL : `mysql -u root -p < data/ecole3.sql` (tables, comptes et données).
 3. Définir les variables `DB_...` pour Tomcat (par exemple dans `bin/setenv.sh` :
    `export DB_HOST=... DB_USER=... DB_PASSWORD=...`).
 4. Copier `EcoleJEE.war` dans `webapps/` de Tomcat, démarrer Tomcat, ouvrir `http://serveur:8080/EcoleJEE/`.
@@ -98,7 +96,7 @@ lancer `docker compose up --build -d`. Le paramètre `restart: unless-stopped` r
 
 ## Connexion, session et cookies
 
-Toutes les pages demandent d'être connecté. Comptes de démonstration (créés par `data/utilisateur.sql`) :
+Toutes les pages demandent d'être connecté. Comptes de démonstration (créés par `data/ecole3.sql`, ou `data/utilisateur.sql` sur une base existante) :
 
 | Identifiant | Mot de passe | Rôle |
 |---|---|---|
@@ -213,7 +211,7 @@ anciennes données continuent de fonctionner. Base existante : `data/evolutions.
 - La liste, la fiche de l'UV et le tableau de bord affichent **inscrits / places** et le taux de remplissage, avec une
   étiquette « complète ». Dans les menus d'inscription, une UV complète est grisée.
 - **Inscription refusée quand l'UV est complète**, même si deux administrateurs inscrivent en même temps : l'UV est
-  verrouillée (`SELECT … FOR UPDATE`), puis les inscrits sont recomptés (`FOR SHARE`) avant l'ajout, dans la même
+  verrouillée (`SELECT … FOR UPDATE`), puis les inscrits sont recomptés (`LOCK IN SHARE MODE`) avant l'ajout, dans la même
   transaction (`InscritMetier.inscrire`). Testé avec 10 inscriptions simultanées sur une UV de 3 places : 3 acceptées.
 - La capacité d'une UV ne peut pas être réduite sous le nombre d'élèves déjà inscrits.
 
