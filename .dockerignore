@@ -1,4 +1,5 @@
-# Fichiers inutiles pour construire l'image (le Dockerfile n'a besoin que de src/ et WebContent/)
+# Fichiers inutiles pour construire l'image (le Dockerfile n'a besoin que de pom.xml, src/ et WebContent/)
+target
 .git
 .gitignore
 .settings

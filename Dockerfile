@@ -1,23 +1,21 @@
 # Image Docker de l'application EcoleJEE (Tomcat 9 + Java 21).
 #
-# Construction en plusieurs étapes : le code est compilé DANS Docker, il n'y a besoin
-# ni d'Eclipse ni d'un JDK sur la machine.
+# Construction en plusieurs étapes : le code est compilé DANS Docker avec Maven (pom.xml), il n'y a besoin
+# ni d'Eclipse, ni d'un JDK, ni de Maven sur la machine.
 #   docker compose up --build                          -> application + base MySQL (voir docker-compose.yml)
 #   docker build --target war --output build .         -> fabrique seulement build/EcoleJEE.war
 
 # ---------- 1. Compilation et fabrication du WAR ----------
-FROM tomcat:9.0-jdk21-temurin AS build
+FROM maven:3.9-eclipse-temurin-21 AS build
 WORKDIR /app
+# 1) le pom.xml seul : les dépendances sont téléchargées une fois et gardées en cache par Docker
+#    tant que le pom.xml ne change pas (une modification du code ne les retélécharge pas)
+COPY pom.xml .
+RUN mvn -B -q dependency:go-offline
+# 2) le code, puis mvn package -> target/EcoleJEE.war (les tests JUnit demandent une base : non lancés ici)
 COPY src ./src
 COPY WebContent ./WebContent
-# Compilation contre les API Servlet/JSP fournies par Tomcat.
-# Les tests JUnit (src/.../test) ne font pas partie de l'application web : ils ne sont pas compilés ici.
-RUN mkdir -p WebContent/WEB-INF/classes \
- && find src -name '*.java' -not -path '*/test/*' > sources.txt \
- && javac -encoding UTF-8 --release 21 -proc:none \
-      -cp "/usr/local/tomcat/lib/servlet-api.jar:/usr/local/tomcat/lib/jsp-api.jar" \
-      -d WebContent/WEB-INF/classes @sources.txt \
- && cd WebContent && jar --create --file /app/EcoleJEE.war .
+RUN mvn -B -q package && cp target/EcoleJEE.war /app/EcoleJEE.war
 
 # ---------- 2. Export du WAR seul (docker build --target war --output build .) ----------
 FROM scratch AS war
