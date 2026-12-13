@@ -150,8 +150,9 @@ public class EleveMetier extends Metier {
 	 * Modifie l'élève {@code numelev} : nom, âge, adresse et, si {@code nouveaunum} est différent, son numéro.
 	 * <p>
 	 * Changer le numéro montre la <b>propagation des mises à jour</b> : grâce aux clés étrangères
-	 * {@code ON UPDATE CASCADE}, MySQL reporte le nouveau numéro sur la chambre ({@code chambre.num}),
-	 * les livres empruntés ({@code livre.num}) et les inscriptions ({@code inscrit.num}) de l'élève.
+	 * {@code ON UPDATE CASCADE}, MySQL reporte le nouveau numéro sur les livres empruntés ({@code livre.num}),
+	 * les inscriptions ({@code inscrit.num}) et l'historique des emprunts ({@code emprunt.num}) de l'élève ;
+	 * sa chambre est dans sa propre ligne ({@code eleve.no}) et le suit donc naturellement.
 	 * Les deux requêtes (numéro, puis nom/âge/adresse) forment une seule transaction.
 	 */
 	public static String processUpdate(HttpServletRequest request) {
@@ -207,10 +208,11 @@ public class EleveMetier extends Metier {
 	}
 
 	/**
-	 * Supprime l'élève {@code numelev}. Avant de le supprimer, on libère sa chambre,
-	 * on rend ses livres et on supprime ses inscriptions, pour ne laisser aucune donnée orpheline.
+	 * Supprime l'élève {@code numelev}. Avant de le supprimer, on rend ses livres et on supprime ses inscriptions,
+	 * pour ne laisser aucune donnée orpheline. Sa place dans sa chambre se libère d'elle-même : c'est l'élève
+	 * qui porte le numéro de sa chambre ({@code eleve.no}).
 	 * <p>
-	 * Les quatre étapes forment <b>une seule transaction</b> : si l'une échoue, rien n'est supprimé.
+	 * Les étapes forment <b>une seule transaction</b> : si l'une échoue, rien n'est supprimé.
 	 * La base applique de toute façon les mêmes règles (clés étrangères {@code ON DELETE CASCADE / SET NULL}
 	 * et déclencheur, voir {@code data/cascade.sql}), même pour une suppression faite hors de l'application.
 	 */
@@ -227,25 +229,19 @@ public class EleveMetier extends Metier {
 			}
 
 			enTransaction(() -> {
-				// 1. libérer la chambre
-				ChambreDAO chambreDAO = DAOFactory.getChambreDAO();
-				Chambre chambre = chambreDAO.getChambreByOccupant(num);
-				if (chambre != null) {
-					chambreDAO.updateOccupant(chambre.getNo(), null);
-				}
-				// 2. rendre les livres empruntés (l'historique garde la trace de l'emprunt, clôturé)
+				// 1. rendre les livres empruntés (l'historique garde la trace de l'emprunt, clôturé)
 				for (Livre livre : DAOFactory.getLivreDAO().getLivresPretes(num)) {
 					LivreMetier.changerEmprunteur(livre.getCote(), null, true);
 				}
-				// 3. supprimer les inscriptions
+				// 2. supprimer les inscriptions
 				InscritDAO inscritDAO = DAOFactory.getInscritDAO();
 				for (Inscrit inscrit : inscritDAO.getInscriptionsByEleve(num)) {
 					inscritDAO.deleteInscription(num, inscrit.getCode());
 				}
-				// 4. supprimer l'élève
+				// 3. supprimer l'élève (sa place dans sa chambre est libérée avec lui)
 				eleveDAO.deleteEleve(num);
 			});
-			succes(request, "L'élève a bien été supprimé (chambre libérée, livres rendus, inscriptions supprimées).");
+			succes(request, "L'élève a bien été supprimé (place en chambre libérée, livres rendus, inscriptions supprimées).");
 			return rediriger("getallEleves");
 		} finally {
 			fermer();
@@ -277,6 +273,11 @@ public class EleveMetier extends Metier {
 		return null;
 	}
 
+	// le formulaire vient de la fiche de la chambre (champ caché retour=chambre)
+	private static boolean retourChambre(HttpServletRequest request) {
+		return "chambre".equals(request.getParameter("retour"));
+	}
+
 	// charge la fiche complète d'un élève (chambre, livres, inscriptions) ; la connexion doit être ouverte
 	private static String afficherFiche(HttpServletRequest request, String num) {
 		Eleve eleve = DAOFactory.getEleveDAO().getEleveByNum(num);
@@ -285,13 +286,23 @@ public class EleveMetier extends Metier {
 			return listeApresMessage(request);
 		}
 		request.setAttribute("eleve", eleve);
-		request.setAttribute("chambre", DAOFactory.getChambreDAO().getChambreByOccupant(num));
+		ChambreDAO chambreDAO = DAOFactory.getChambreDAO();
+		Chambre chambre = eleve.getNo() == null ? null : chambreDAO.getChambreByNo(eleve.getNo());
+		request.setAttribute("chambre", chambre);
+		if (chambre != null) {
+			// les colocataires (les autres occupants de la chambre)
+			List<Eleve> colocataires = DAOFactory.getEleveDAO().getElevesByChambre(chambre.getNo());
+			colocataires.removeIf(e -> e.getNum().equals(num));
+			request.setAttribute("colocataires", colocataires);
+		}
 		request.setAttribute("livres", DAOFactory.getLivreDAO().getLivresPretes(num));
 		List<Inscrit> inscriptions = DAOFactory.getInscritDAO().getInscriptionsByEleve(num);
 		request.setAttribute("inscriptions", inscriptions);
 		request.setAttribute("historique", DAOFactory.getEmpruntDAO().getHistoriqueEleve(num));
 		// choix proposés par les formulaires d'association de la fiche (affichés seulement à l'administrateur)
-		request.setAttribute("chambresLibres", DAOFactory.getChambreDAO().getChambresNonOccupees());
+		List<Chambre> chambresLibres = chambreDAO.getChambresAvecPlaceLibre();
+		chambresLibres.removeIf(c -> chambre != null && c.getNo() == chambre.getNo());
+		request.setAttribute("chambresLibres", chambresLibres);
 		request.setAttribute("livresDisponibles", DAOFactory.getLivreDAO().getLivresDisponibles());
 		Set<String> dejaInscrit = new HashSet<>();
 		for (Inscrit inscrit : inscriptions) {
@@ -304,11 +315,13 @@ public class EleveMetier extends Metier {
 	}
 
 	/**
-	 * Attribue la chambre {@code nochambre} à l'élève {@code numelev}, ou la lui retire si {@code nochambre} est vide
-	 * (formulaire « Chambre » de la fiche de l'élève). Si l'élève avait déjà une chambre, elle est libérée.
+	 * Affecte l'élève {@code numelev} à la chambre {@code nochambre}, ou lui retire sa chambre si {@code nochambre}
+	 * est vide (formulaires « Chambre » de la fiche de l'élève et « Occupants » de la fiche de la chambre).
+	 * S'il avait déjà une chambre, sa place y est libérée. Refusé si la chambre demandée est complète.
+	 * Paramètre {@code retour=chambre} : revenir à la fiche de la chambre (sinon, à celle de l'élève).
 	 * <p>
-	 * Une seule transaction ; la chambre demandée est verrouillée ({@code SELECT ... FOR UPDATE}) : deux élèves
-	 * ne peuvent pas obtenir la même chambre en même temps.
+	 * Une seule transaction ; la chambre demandée est verrouillée ({@code SELECT ... FOR UPDATE}) puis ses occupants
+	 * sont recomptés : deux élèves ne peuvent pas obtenir la dernière place en même temps.
 	 */
 	public static String processUpdateChambre(HttpServletRequest request) {
 		String num = Saisie.texte(request.getParameter("numelev"));
@@ -318,41 +331,44 @@ public class EleveMetier extends Metier {
 			return PAGE_ERREUR;
 		}
 		try {
-			if (num == null || DAOFactory.getEleveDAO().getEleveByNum(num) == null) {
-				erreur(request, "Cet élève est introuvable.");
-				return listeApresMessage(request);
+			EleveDAO eleveDAO = DAOFactory.getEleveDAO();
+			Eleve eleve = num == null ? null : eleveDAO.getEleveByNum(num);
+			if (eleve == null) {
+				erreur(request, "L'élève « " + (num == null ? "" : num) + " » est introuvable.");
+				return retourChambre(request) ? rediriger("getallChambres") : listeApresMessage(request);
 			}
+			// chambre quittée : pour revenir sur sa fiche après « Retirer »
+			Integer ancienneChambre = eleve.getNo();
 			if (texteNo != null && no == null) {
 				erreur(request, "Le numéro de chambre doit être un nombre entier.");
-				return rediriger("getelevebynum", "numelev", num);
+			} else {
+				try {
+					enTransaction(() -> {
+						if (no != null) {
+							Chambre nouvelle = DAOFactory.getChambreDAO().getChambreByNoPourMiseAJour(no);
+							if (nouvelle == null) {
+								throw new RegleMetierException("La chambre n° " + no + " n'existe pas.");
+							}
+							if (no.equals(ancienneChambre)) {
+								throw new RegleMetierException("L'élève occupe déjà la chambre n° " + no + ".");
+							}
+							if (nouvelle.isComplete()) {
+								throw new RegleMetierException("La chambre n° " + no + " est complète ("
+										+ nouvelle.getNbOccupants() + " / " + nouvelle.getCapacite() + " occupants).");
+							}
+						}
+						// l'élève porte le numéro de sa chambre : sa place dans l'ancienne se libère du même coup
+						eleveDAO.updateChambre(num, no);
+					});
+					succes(request, no == null ? "L'élève " + num + " n'a plus de chambre."
+							: "L'élève " + num + " occupe maintenant la chambre n° " + no + ".");
+				} catch (RegleMetierException e) {
+					erreur(request, e.getMessage());
+				}
 			}
-			try {
-				enTransaction(() -> {
-					ChambreDAO chambreDAO = DAOFactory.getChambreDAO();
-					EleveDAO eleveDAO = DAOFactory.getEleveDAO();
-					Chambre nouvelle = null;
-					if (no != null) {
-						nouvelle = chambreDAO.getChambreByNoPourMiseAJour(no);
-						if (nouvelle == null) {
-							throw new RegleMetierException("La chambre n° " + no + " n'existe pas.");
-						}
-						if (nouvelle.getNum() != null && !nouvelle.getNum().equals(num)) {
-							throw new RegleMetierException("La chambre n° " + no + " est déjà occupée par " + nouvelle.getNum() + ".");
-						}
-					}
-					// l'ancienne chambre de l'élève est libérée
-					Chambre ancienne = chambreDAO.getChambreByOccupant(num);
-					if (ancienne != null && (no == null || ancienne.getNo() != no)) {
-						chambreDAO.updateOccupant(ancienne.getNo(), null);
-					}
-					if (nouvelle != null) {
-						chambreDAO.updateOccupant(no, num);
-					}
-					eleveDAO.updateChambre(num, no);
-				});
-				succes(request, no == null ? "La chambre de l'élève a été libérée." : "L'élève occupe maintenant la chambre n° " + no + ".");
-			} catch (RegleMetierException e) {
-				erreur(request, e.getMessage());
+			if (retourChambre(request)) {
+				Integer fiche = no != null ? no : ancienneChambre;
+				return fiche == null ? rediriger("getallChambres") : rediriger("getchambrebyno", "nochambre", String.valueOf(fiche));
 			}
 			return rediriger("getelevebynum", "numelev", num);
 		} finally {

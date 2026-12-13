@@ -37,7 +37,7 @@ public class AdminMetier extends Metier {
 			StatistiquesDAO dao = DAOFactory.getStatistiquesDAO();
 			Map<String, Object> chiffres = dao.getChiffresCles();
 			request.setAttribute("chiffres", chiffres);
-			request.setAttribute("tauxOccupation", pourcentage(chiffres.get("nbChambresOccupees"), chiffres.get("nbChambres")));
+			request.setAttribute("tauxOccupation", pourcentage(chiffres.get("nbPlacesOccupees"), chiffres.get("nbPlaces")));
 			request.setAttribute("tauxEmprunt", pourcentage(chiffres.get("nbLivresEmpruntes"), chiffres.get("nbLivres")));
 			request.setAttribute("resultatsUv", dao.getResultatsParUv());
 			request.setAttribute("meilleursEleves", dao.getMeilleursEleves(NB_MEILLEURS_ELEVES));
