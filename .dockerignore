@@ -1,0 +1,15 @@
+# Fichiers inutiles pour construire l'image (le Dockerfile n'a besoin que de src/ et WebContent/)
+.git
+.gitignore
+.settings
+.classpath
+.project
+build
+bin
+*.war
+.env
+.env.example
+data
+README.md
+docker-compose.yml
+WebContent/WEB-INF/classes
