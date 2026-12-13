@@ -204,6 +204,19 @@ emprunteurs successifs, la fiche d'un élève tous les livres qu'il a empruntés
 - Élève supprimé : ses emprunts en cours sont clôturés et l'historique est conservé (« élève supprimé ») ;
   livre supprimé : son historique aussi (`ON DELETE CASCADE`).
 
+## UV : intitulé, crédits et capacité
+
+Une UV a, en plus de son code, de ses heures et de son coordinateur : un **intitulé**, un nombre de **crédits ECTS**
+(0 à 60) et une **capacité** (nombre de places ; vide = pas de limite). Ces champs sont facultatifs : le Swing et les
+anciennes données continuent de fonctionner. Base existante : `data/evolutions.sql` ajoute les colonnes.
+
+- La liste, la fiche de l'UV et le tableau de bord affichent **inscrits / places** et le taux de remplissage, avec une
+  étiquette « complète ». Dans les menus d'inscription, une UV complète est grisée.
+- **Inscription refusée quand l'UV est complète**, même si deux administrateurs inscrivent en même temps : l'UV est
+  verrouillée (`SELECT … FOR UPDATE`), puis les inscrits sont recomptés (`FOR SHARE`) avant l'ajout, dans la même
+  transaction (`InscritMetier.inscrire`). Testé avec 10 inscriptions simultanées sur une UV de 3 places : 3 acceptées.
+- La capacité d'une UV ne peut pas être réduite sous le nombre d'élèves déjà inscrits.
+
 ## Mises à jour en cascade, transactions et intégrité
 
 Le projet utilise JDBC (pas JPA) : l'équivalent des `CascadeType` de JPA est configuré **dans la base**,
