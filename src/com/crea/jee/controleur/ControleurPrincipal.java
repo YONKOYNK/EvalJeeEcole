@@ -1,6 +1,9 @@
 package com.crea.jee.controleur;
 
+import static java.util.Map.entry;
+
 import java.io.IOException;
+import java.util.Map;
 
 import javax.servlet.RequestDispatcher;
 import javax.servlet.ServletException;
@@ -10,6 +13,7 @@ import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
 import javax.servlet.http.HttpSession;
 
+import com.crea.jee.dao.DAOException;
 import com.crea.jee.metier.AdminMetier;
 import com.crea.jee.metier.ChambreMetier;
 import com.crea.jee.metier.Droits;
@@ -23,8 +27,9 @@ import com.crea.jee.models.Utilisateur;
 /**
  * Contrôleur unique de l'application (architecture MVC2).
  * <p>
- * Toutes les pages passent par lui : il lit le paramètre {@code idaction}, appelle la classe métier
- * qui correspond, puis transmet la requête à la page JSP choisie (la vue).
+ * Toutes les pages passent par lui : il lit le paramètre {@code idaction}, vérifie les droits,
+ * appelle la méthode métier associée dans la table {@link #ACTIONS}, puis transmet la requête
+ * à la page JSP renvoyée (la vue).
  * <ul>
  *   <li>Modèle : packages {@code models} et {@code dao} ;</li>
  *   <li>Vue : pages JSP dans {@code WEB-INF/vues} ;</li>
@@ -34,6 +39,68 @@ import com.crea.jee.models.Utilisateur;
 @WebServlet(urlPatterns = { "/ControleurPrincipal", "/controleur.html" })
 public class ControleurPrincipal extends HttpServlet {
 	private static final long serialVersionUID = 1L;
+
+	/** Une action : reçoit la requête, la remplit, et renvoie le chemin de la JSP à afficher. */
+	@FunctionalInterface
+	private interface Action {
+		String executer(HttpServletRequest request);
+	}
+
+	/** Table de routage : nom de l'action ({@code idaction}) → méthode métier. */
+	private static final Map<String, Action> ACTIONS = Map.ofEntries(
+			/* ---------- Élèves ---------- */
+			entry("getallEleves", EleveMetier::processGetAll),
+			entry("getelevebynum", EleveMetier::processGetByNum),
+			entry("getelevesbynom", EleveMetier::processGetByNom),
+			entry("formaddeleve", EleveMetier::processFormAdd),
+			entry("addEleve", EleveMetier::processAdd),
+			entry("formupdateeleve", EleveMetier::processFormUpdate),
+			entry("updateEleve", EleveMetier::processUpdate),
+			entry("deleteEleve", EleveMetier::processDelete),
+			/* ---------- Chambres ---------- */
+			entry("getallChambres", ChambreMetier::processGetAll),
+			entry("getchambreslibres", ChambreMetier::processGetLibres),
+			entry("getchambrebyno", ChambreMetier::processGetByNo),
+			entry("formaddchambre", ChambreMetier::processFormAdd),
+			entry("addChambre", ChambreMetier::processAdd),
+			entry("formupdatechambre", ChambreMetier::processFormUpdate),
+			entry("updateChambre", ChambreMetier::processUpdate),
+			entry("deleteChambre", ChambreMetier::processDelete),
+			/* ---------- Livres ---------- */
+			entry("getallLivres", LivreMetier::processGetAll),
+			entry("getlivresdispo", LivreMetier::processGetDispo),
+			entry("getlivresbyeleve", LivreMetier::processGetByEleve),
+			entry("getlivrebycote", LivreMetier::processGetByCote),
+			entry("formaddlivre", LivreMetier::processFormAdd),
+			entry("addLivre", LivreMetier::processAdd),
+			entry("formupdatelivre", LivreMetier::processFormUpdate),
+			entry("updateLivre", LivreMetier::processUpdate),
+			entry("deleteLivre", LivreMetier::processDelete),
+			/* ---------- UV ---------- */
+			entry("getallUvs", UvMetier::processGetAll),
+			entry("getuvbycode", UvMetier::processGetByCode),
+			entry("getuvsbynbh", UvMetier::processGetByNbh),
+			entry("formadduv", UvMetier::processFormAdd),
+			entry("addUv", UvMetier::processAdd),
+			entry("formupdateuv", UvMetier::processFormUpdate),
+			entry("updateUv", UvMetier::processUpdate),
+			entry("deleteUv", UvMetier::processDelete),
+			/* ---------- Inscriptions ---------- */
+			entry("getallInscriptions", InscritMetier::processGetAll),
+			entry("getinscriptionsbyeleve", InscritMetier::processGetByEleve),
+			entry("getinscriptionsbyuv", InscritMetier::processGetByUv),
+			entry("formaddinscription", InscritMetier::processFormAdd),
+			entry("addInscription", InscritMetier::processAdd),
+			entry("formupdatenote", InscritMetier::processFormNote),
+			entry("updateNote", InscritMetier::processUpdateNote),
+			entry("deleteInscription", InscritMetier::processDelete),
+			/* ---------- Administration ---------- */
+			entry("admintableaudebord", AdminMetier::processTableauDeBord),
+			entry("admincomptes", AdminMetier::processComptes),
+			entry("addCompte", AdminMetier::processAddCompte),
+			entry("updateRoleCompte", AdminMetier::processUpdateRole),
+			entry("updateMotDePasseCompte", AdminMetier::processUpdateMotDePasse),
+			entry("deleteCompte", AdminMetier::processDeleteCompte));
 
 	@Override
 	protected void doGet(HttpServletRequest request, HttpServletResponse response)
@@ -48,154 +115,53 @@ public class ControleurPrincipal extends HttpServlet {
 	}
 
 	/**
-	 * Aiguille la requête selon {@code idaction} puis affiche la page JSP renvoyée par la classe métier.
+	 * Vérifie l'action demandée, l'exécute, puis affiche la page JSP renvoyée par la classe métier.
 	 */
 	private void traiter(HttpServletRequest request, HttpServletResponse response)
 			throws ServletException, IOException {
 		// les accents des formulaires (POST) doivent être lus en UTF-8
 		request.setCharacterEncoding("UTF-8");
 
+		String idaction = request.getParameter("idaction");
+		Action action = idaction == null ? null : ACTIONS.get(idaction);
 		// variable locale : une seule servlet traite toutes les requêtes en même temps
 		String pagejsp = Metier.PAGE_ERREUR;
-		String idaction = request.getParameter("idaction");
-		if (idaction == null) {
-			idaction = "";
+
+		if (action == null) {
+			response.setStatus(HttpServletResponse.SC_NOT_FOUND);
+			request.setAttribute("erreur", "Action inconnue.");
 		}
-
-		// utilisateur connecté (le FiltreAuthentification garantit qu'il y en a un)
-		HttpSession session = request.getSession(false);
-		Utilisateur utilisateur = session == null ? null
-				: (Utilisateur) session.getAttribute(ConnexionControleur.SESSION_UTILISATEUR);
-
 		// Droits : les actions de modification et d'administration sont réservées à l'administrateur
-		if (!Droits.autorise(utilisateur, idaction)) {
+		else if (!Droits.autorise(utilisateurConnecte(request), idaction)) {
 			response.setStatus(HttpServletResponse.SC_FORBIDDEN);
 			request.setAttribute("erreur", "Action réservée à l'administrateur.");
 		}
 		// Un ajout, une modification ou une suppression ne part jamais d'un simple lien (GET) : seulement d'un formulaire (POST)
 		else if (Droits.modifieDonnees(idaction) && !"POST".equals(request.getMethod())) {
+			response.setStatus(HttpServletResponse.SC_METHOD_NOT_ALLOWED);
 			request.setAttribute("erreur", "Une modification doit être envoyée depuis un formulaire.");
-		}
-
-		/* ---------- Administration ---------- */
-		else if (idaction.equals("admintableaudebord")) {
-			pagejsp = AdminMetier.processTableauDeBord(request);
-		} else if (idaction.equals("admincomptes")) {
-			pagejsp = AdminMetier.processComptes(request);
-		} else if (idaction.equals("addCompte")) {
-			pagejsp = AdminMetier.processAddCompte(request);
-		} else if (idaction.equals("updateRoleCompte")) {
-			pagejsp = AdminMetier.processUpdateRole(request);
-		} else if (idaction.equals("updateMotDePasseCompte")) {
-			pagejsp = AdminMetier.processUpdateMotDePasse(request);
-		} else if (idaction.equals("deleteCompte")) {
-			pagejsp = AdminMetier.processDeleteCompte(request);
-		}
-
-		/* ---------- Élèves ---------- */
-		else if (idaction.equals("getallEleves")) {
-			pagejsp = EleveMetier.processGetAll(request);
-		} else if (idaction.equals("getelevebynum")) {
-			pagejsp = EleveMetier.processGetByNum(request);
-		} else if (idaction.equals("getelevesbynom")) {
-			pagejsp = EleveMetier.processGetByNom(request);
-		} else if (idaction.equals("formaddeleve")) {
-			pagejsp = EleveMetier.processFormAdd(request);
-		} else if (idaction.equals("addEleve")) {
-			pagejsp = EleveMetier.processAdd(request);
-		} else if (idaction.equals("formupdateeleve")) {
-			pagejsp = EleveMetier.processFormUpdate(request);
-		} else if (idaction.equals("updateEleve")) {
-			pagejsp = EleveMetier.processUpdate(request);
-		} else if (idaction.equals("deleteEleve")) {
-			pagejsp = EleveMetier.processDelete(request);
-		}
-
-		/* ---------- Chambres ---------- */
-		else if (idaction.equals("getallChambres")) {
-			pagejsp = ChambreMetier.processGetAll(request);
-		} else if (idaction.equals("getchambreslibres")) {
-			pagejsp = ChambreMetier.processGetLibres(request);
-		} else if (idaction.equals("getchambrebyno")) {
-			pagejsp = ChambreMetier.processGetByNo(request);
-		} else if (idaction.equals("formaddchambre")) {
-			pagejsp = ChambreMetier.processFormAdd(request);
-		} else if (idaction.equals("addChambre")) {
-			pagejsp = ChambreMetier.processAdd(request);
-		} else if (idaction.equals("formupdatechambre")) {
-			pagejsp = ChambreMetier.processFormUpdate(request);
-		} else if (idaction.equals("updateChambre")) {
-			pagejsp = ChambreMetier.processUpdate(request);
-		} else if (idaction.equals("deleteChambre")) {
-			pagejsp = ChambreMetier.processDelete(request);
-		}
-
-		/* ---------- Livres ---------- */
-		else if (idaction.equals("getallLivres")) {
-			pagejsp = LivreMetier.processGetAll(request);
-		} else if (idaction.equals("getlivresdispo")) {
-			pagejsp = LivreMetier.processGetDispo(request);
-		} else if (idaction.equals("getlivresbyeleve")) {
-			pagejsp = LivreMetier.processGetByEleve(request);
-		} else if (idaction.equals("getlivrebycote")) {
-			pagejsp = LivreMetier.processGetByCote(request);
-		} else if (idaction.equals("formaddlivre")) {
-			pagejsp = LivreMetier.processFormAdd(request);
-		} else if (idaction.equals("addLivre")) {
-			pagejsp = LivreMetier.processAdd(request);
-		} else if (idaction.equals("formupdatelivre")) {
-			pagejsp = LivreMetier.processFormUpdate(request);
-		} else if (idaction.equals("updateLivre")) {
-			pagejsp = LivreMetier.processUpdate(request);
-		} else if (idaction.equals("deleteLivre")) {
-			pagejsp = LivreMetier.processDelete(request);
-		}
-
-		/* ---------- UV ---------- */
-		else if (idaction.equals("getallUvs")) {
-			pagejsp = UvMetier.processGetAll(request);
-		} else if (idaction.equals("getuvbycode")) {
-			pagejsp = UvMetier.processGetByCode(request);
-		} else if (idaction.equals("getuvsbynbh")) {
-			pagejsp = UvMetier.processGetByNbh(request);
-		} else if (idaction.equals("formadduv")) {
-			pagejsp = UvMetier.processFormAdd(request);
-		} else if (idaction.equals("addUv")) {
-			pagejsp = UvMetier.processAdd(request);
-		} else if (idaction.equals("formupdateuv")) {
-			pagejsp = UvMetier.processFormUpdate(request);
-		} else if (idaction.equals("updateUv")) {
-			pagejsp = UvMetier.processUpdate(request);
-		} else if (idaction.equals("deleteUv")) {
-			pagejsp = UvMetier.processDelete(request);
-		}
-
-		/* ---------- Inscriptions ---------- */
-		else if (idaction.equals("getallInscriptions")) {
-			pagejsp = InscritMetier.processGetAll(request);
-		} else if (idaction.equals("getinscriptionsbyeleve")) {
-			pagejsp = InscritMetier.processGetByEleve(request);
-		} else if (idaction.equals("getinscriptionsbyuv")) {
-			pagejsp = InscritMetier.processGetByUv(request);
-		} else if (idaction.equals("formaddinscription")) {
-			pagejsp = InscritMetier.processFormAdd(request);
-		} else if (idaction.equals("addInscription")) {
-			pagejsp = InscritMetier.processAdd(request);
-		} else if (idaction.equals("formupdatenote")) {
-			pagejsp = InscritMetier.processFormNote(request);
-		} else if (idaction.equals("updateNote")) {
-			pagejsp = InscritMetier.processUpdateNote(request);
-		} else if (idaction.equals("deleteInscription")) {
-			pagejsp = InscritMetier.processDelete(request);
-		}
-
-		/* ---------- Action absente ou inconnue ---------- */
-		else {
-			request.setAttribute("erreur", "Action inconnue.");
+		} else {
+			try {
+				pagejsp = action.executer(request);
+			} catch (DAOException e) {
+				// erreur SQL : la transaction en cours a été annulée (Metier.enTransaction), rien n'est enregistré.
+				// Le détail technique va dans le journal du serveur, pas à l'écran.
+				log("Erreur de base de données pendant l'action " + idaction, e);
+				response.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
+				request.setAttribute("erreur",
+						"Erreur de base de données : l'opération a été annulée et aucune modification n'a été enregistrée.");
+				pagejsp = Metier.PAGE_ERREUR;
+			}
 		}
 
 		// Transmission de la requête (avec ses attributs) à la vue JSP
 		RequestDispatcher dispatcher = request.getRequestDispatcher(pagejsp);
 		dispatcher.forward(request, response);
+	}
+
+	// utilisateur connecté (le FiltreAuthentification garantit qu'il y en a un)
+	private static Utilisateur utilisateurConnecte(HttpServletRequest request) {
+		HttpSession session = request.getSession(false);
+		return session == null ? null : (Utilisateur) session.getAttribute(ConnexionControleur.SESSION_UTILISATEUR);
 	}
 }

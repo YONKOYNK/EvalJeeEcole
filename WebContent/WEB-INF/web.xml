@@ -36,5 +36,19 @@
 		</jsp-property-group>
 	</jsp-config>
 
+	<!-- Pages d'erreur : jamais de page technique de Tomcat (pile d'appels, version du serveur) à l'écran -->
+	<error-page>
+		<error-code>404</error-code>
+		<location>/WEB-INF/vues/erreur.jsp</location>
+	</error-page>
+	<error-page>
+		<error-code>500</error-code>
+		<location>/WEB-INF/vues/erreur.jsp</location>
+	</error-page>
+	<error-page>
+		<exception-type>java.lang.Throwable</exception-type>
+		<location>/WEB-INF/vues/erreur.jsp</location>
+	</error-page>
+
 	<!-- La servlet ControleurPrincipal est déclarée avec @WebServlet dans la classe elle-même -->
 </web-app>
