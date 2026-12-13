@@ -50,7 +50,7 @@ public class UvDAOJdbc implements UvDAO {
 
     @Override
     public int compterInscrits(String code) {
-        try (PreparedStatement ps = conn.prepareStatement("SELECT COUNT(*) FROM inscrit WHERE code = ? FOR SHARE")) {
+        try (PreparedStatement ps = conn.prepareStatement("SELECT COUNT(*) FROM inscrit WHERE code = ? LOCK IN SHARE MODE")) {
             ps.setString(1, code);
             try (ResultSet rs = ps.executeQuery()) {
                 return rs.next() ? rs.getInt(1) : 0;

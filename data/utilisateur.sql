@@ -1,5 +1,6 @@
--- Table des comptes de connexion de l'application EcoleJEE.
--- Ce script NE TOUCHE PAS aux 5 tables existantes : il peut être exécuté sur une base ecole3 déjà remplie.
+-- Table des comptes de connexion de l'application EcoleJEE, pour une base ecole3 DÉJÀ EXISTANTE.
+-- (Nouvelle installation : inutile, data/ecole3.sql crée déjà cette table et ces comptes.)
+-- Ce script NE TOUCHE PAS aux autres tables : il peut être exécuté sur une base ecole3 déjà remplie.
 -- Utilisation :  mysql -u root -p ecole3 < data/utilisateur.sql   (ou phpMyAdmin > Importer)
 --
 -- Comptes de démonstration (à changer avant une vraie mise en production) :

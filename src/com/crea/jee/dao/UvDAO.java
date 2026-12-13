@@ -26,7 +26,7 @@ public interface UvDAO {
     void updateUv(Uv uv);
 
     /**
-     * Compte les inscrits d'une UV par une <b>lecture verrouillée</b> ({@code FOR SHARE}) : dans une transaction,
+     * Compte les inscrits d'une UV par une <b>lecture verrouillée</b> ({@code LOCK IN SHARE MODE}, compatible MySQL 5.7 et 8) : dans une transaction,
      * le résultat tient compte des inscriptions validées juste avant, même par une autre connexion.
      * @param code code de l'UV
      * @return le nombre d'élèves inscrits

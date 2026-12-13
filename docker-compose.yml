@@ -18,9 +18,8 @@ services:
       MYSQL_PASSWORD: ${DB_PASSWORD:-ecolesecret}
       TZ: Europe/Paris
     volumes:
-      # au tout premier démarrage, MySQL exécute ces scripts dans l'ordre alphabétique
+      # au tout premier démarrage, MySQL exécute ce script : il crée toute la base (tables, comptes, données)
       - ./data/ecole3.sql:/docker-entrypoint-initdb.d/1-ecole3.sql:ro
-      - ./data/utilisateur.sql:/docker-entrypoint-initdb.d/2-utilisateur.sql:ro
       - db-data:/var/lib/mysql
     ports:
       # accès depuis la machine (phpMyAdmin, MySQL Workbench…) sur le port 3307 pour ne pas gêner un MySQL local
