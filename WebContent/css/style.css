@@ -96,3 +96,67 @@ a.menu-admin { background: rgba(255,255,255,.16); }
 .tuile { background: #fff; border: 1px solid var(--bord); border-radius: 10px; padding: 1.1rem; }
 .tuile h2 { margin: 0 0 .25rem; }
 .tuile p { margin: 0 0 1rem; color: #5b6773; }
+
+/* ---------------------------------------------------------------------------------------------
+   Finitions et adaptation aux écrans (responsive)
+   --------------------------------------------------------------------------------------------- */
+a:focus-visible, button:focus-visible, .bouton:focus-visible { outline: 3px solid #f0b429; outline-offset: 2px; }
+/* tableau large : il défile horizontalement dans son cadre au lieu de déborder de la page */
+.defilement { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.menu-bascule, .burger { display: none; }
+
+/* tablettes */
+@media (max-width: 900px) {
+	header { padding: .75rem 1rem; gap: .75rem 1rem; }
+	main { margin: 1rem auto; }
+}
+
+/* téléphones */
+@media (max-width: 720px) {
+	body { font-size: 15px; }
+	h1 { font-size: 1.35rem; }
+	h2 { font-size: 1.1rem; margin-top: 1.5rem; }
+
+	/* en-tête : logo + bouton ☰ ; le menu et le compte s'affichent quand on l'ouvre */
+	header { justify-content: space-between; }
+	.burger { display: inline-flex; align-items: center; gap: .35rem; color: #fff; border: 1px solid rgba(255,255,255,.45);
+		border-radius: 6px; padding: .35rem .7rem; cursor: pointer; font-weight: 600; user-select: none; }
+	header nav, header .compte { display: none; width: 100%; }
+	.menu-bascule:checked ~ nav { display: flex; flex-direction: column; gap: .15rem; }
+	.menu-bascule:checked ~ .compte { display: flex; justify-content: space-between; margin-left: 0;
+		padding-top: .5rem; border-top: 1px solid rgba(255,255,255,.25); }
+	a.menu { padding: .6rem .8rem; }
+
+	/* tableaux de liste : défilement horizontal ; fiches : libellé au-dessus de la valeur */
+	.tableau:not(.fiche) { display: block; overflow-x: auto; white-space: nowrap; -webkit-overflow-scrolling: touch; }
+	.tableau th, .tableau td { padding: .5rem .6rem; }
+	.tableau.fiche th { width: 8rem; }
+
+	/* formulaires et recherches pleine largeur, boutons assez grands pour le doigt (≈ 44 px) */
+	.formulaire { max-width: none; padding: 1rem; }
+	.recherches { flex-direction: column; }
+	.recherches form, form.association { width: 100%; }
+	.recherches form label, form.association label { flex: 1 1 100%; flex-wrap: wrap; }
+	.recherches input[type=search], form.association select { min-width: 0; width: 100%; }
+	input[type=text], input[type=number], input[type=password], input[type=search], select { min-height: 44px; font-size: 16px; }
+	.bouton, a.bouton, .bouton-danger { min-height: 44px; padding: .6rem 1rem; display: inline-flex; align-items: center; }
+	.barre > * { flex: 1 1 auto; justify-content: center; text-align: center; }
+	td.actions .bouton-danger, td.actions .bouton { min-height: 36px; }
+
+	.kpis { grid-template-columns: 1fr 1fr; gap: .6rem; }
+	.kpi-valeur { font-size: 1.4rem; }
+	.tuiles { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 400px) {
+	.kpis { grid-template-columns: 1fr; }
+}
+
+/* impression : seulement le contenu (fiche, liste), sans menus ni boutons */
+@media print {
+	header, footer, nav, .barre, .recherches, form, .burger, td.actions, th:last-child:empty { display: none !important; }
+	body { background: #fff; }
+	main { max-width: none; margin: 0; }
+	.tableau { border-color: #999; }
+	a { color: inherit; text-decoration: none; }
+}

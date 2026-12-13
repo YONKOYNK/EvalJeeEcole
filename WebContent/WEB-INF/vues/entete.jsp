@@ -12,7 +12,10 @@
 	<a class="logo" href="${pageContext.request.contextPath}/index.jsp">Gestion de l'école</a>
 	<%-- le menu n'apparaît qu'une fois connecté (l'utilisateur est rangé en session par ConnexionControleur) --%>
 	<c:if test="${not empty sessionScope.utilisateur}">
-	<nav>
+	<%-- petit écran : le menu est replié derrière le bouton ☰ (case à cocher + CSS, sans JavaScript) --%>
+	<input type="checkbox" id="menu-bascule" class="menu-bascule" aria-hidden="true" />
+	<label for="menu-bascule" class="burger" aria-label="Ouvrir ou fermer le menu">☰ Menu</label>
+	<nav aria-label="Menu principal">
 		<app:lien idaction="getallEleves" libelle="Élèves" classe="menu" />
 		<app:lien idaction="getallChambres" libelle="Chambres" classe="menu" />
 		<app:lien idaction="getallLivres" libelle="Livres" classe="menu" />
