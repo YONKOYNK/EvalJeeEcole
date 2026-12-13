@@ -12,7 +12,36 @@ et des vues JSP. Elle gère les 5 tables de la base `ecole3` : **élèves, chamb
 
 Le Swing d'origine (`view/MainFrame`) et les tests JUnit (`test/`) sont conservés et fonctionnent toujours.
 
-## Installation
+## Démarrage rapide avec Docker (recommandé)
+
+Il faut seulement **Docker Desktop**. Pas besoin de Java, de Tomcat, de MySQL ni d'Eclipse.
+
+```
+docker compose up --build -d
+```
+
+Puis ouvrir <http://localhost:8080/EcoleJEE/> et se connecter avec `admin` / `admin123`.
+
+| Commande | Effet |
+|---|---|
+| `docker compose up --build -d` | construit l'image et démarre la base et l'application |
+| `docker compose ps` | état des conteneurs (`db` doit être `healthy`) |
+| `docker compose logs -f app` | journaux de Tomcat |
+| `docker compose down` | arrête tout (les données sont gardées) |
+| `docker compose down -v` | arrête et **efface la base** (elle est recréée au démarrage suivant) |
+
+Ce qui se passe :
+- **`db`** (image `mysql:8.4`) : au premier démarrage, MySQL crée la base `ecole3` en exécutant `data/ecole3.sql`
+  (tables + données d'exemple) puis `data/utilisateur.sql` (comptes). Les données sont gardées dans le volume
+  `db-data`. L'application s'y connecte avec un compte dédié `ecole` (droits limités à la base `ecole3`, pas root).
+  La base est aussi accessible depuis la machine sur le port **3307** (pour ne pas gêner un MySQL local sur 3306).
+- **`app`** : le `Dockerfile` compile le code **dans Docker** (étape `build`), fabrique le WAR, puis le copie dans
+  une image Tomcat 9 / Java 21 légère, exécutée par un utilisateur `tomcat` (pas root). L'application ne démarre
+  qu'une fois MySQL prêt (`healthcheck`).
+- Les mots de passe et les ports se changent dans un fichier `.env` (modèle : `.env.example`, le fichier `.env`
+  n'est pas versionné).
+
+## Installation dans Eclipse (développement)
 
 Il faut : **JDK 21**, **Tomcat 9** (`javax.servlet`), **MySQL** (3306, ou 8889 avec MAMP), et Eclipse for Enterprise Java.
 
@@ -32,8 +61,34 @@ Il faut : **JDK 21**, **Tomcat 9** (`javax.servlet`), **MySQL** (3306, ou 8889 a
 4. **Lancer** : clic droit sur le projet > *Run As > Run on Server* (Tomcat 9), puis ouvrir
    <http://localhost:8080/EcoleJEE/>.
 
-Sans Eclipse : copier `EcoleJEE.war` dans le dossier `webapps` de Tomcat 9, démarrer Tomcat, ouvrir
-<http://localhost:8080/EcoleJEE/>.
+## Mise en production
+
+**Configuration** : `utils/DBAction` lit les paramètres de la base dans cet ordre : propriété Java
+(`-Ddb.host=...`), puis variable d'environnement, puis valeur par défaut (MySQL local, `root`/`root`).
+
+| Variable d'environnement | Propriété Java | Défaut |
+|---|---|---|
+| `DB_HOST` | `db.host` | `localhost` |
+| `DB_PORT` | `db.port` | `3306` |
+| `DB_NAME` | `db.name` | `ecole3` |
+| `DB_USER` | `db.user` | `root` |
+| `DB_PASSWORD` | `db.password` | `root` |
+
+**Option 1 : Docker sur un serveur.** Copier le projet sur le serveur, créer un `.env` avec de vrais mots de passe,
+lancer `docker compose up --build -d`. Le paramètre `restart: unless-stopped` relance tout après un redémarrage.
+
+**Option 2 : WAR sur un Tomcat 9 existant.**
+1. Fabriquer le WAR (sans Eclipse ni JDK) : `docker build --target war --output build .` → `build/EcoleJEE.war`.
+   Avec Eclipse : clic droit sur le projet > *Export > WAR file*.
+2. Créer la base sur le serveur MySQL : `mysql -u root -p < data/ecole3.sql`, puis
+   `mysql -u root -p ecole3 < data/utilisateur.sql`.
+3. Définir les variables `DB_...` pour Tomcat (par exemple dans `bin/setenv.sh` :
+   `export DB_HOST=... DB_USER=... DB_PASSWORD=...`).
+4. Copier `EcoleJEE.war` dans `webapps/` de Tomcat, démarrer Tomcat, ouvrir `http://serveur:8080/EcoleJEE/`.
+
+**Avant une vraie mise en ligne** : changer les mots de passe des comptes `admin` et `user`
+(menu *Administration > Gérer les comptes*) et ceux de MySQL (`.env`), et servir le site en HTTPS
+(les cookies passent alors automatiquement en `Secure`).
 
 > **Tomcat 10 ou plus récent** : ce projet utilise `javax.servlet`. Pour Tomcat 10+, il faut remplacer
 > `javax.servlet` par `jakarta.servlet` dans le contrôleur et les classes métier, et utiliser JSTL 3 (`jakarta.tags.core`).
