@@ -18,15 +18,17 @@ import java.sql.Statement;
  * quand on a fini (dans la couche métier : dans un bloc {@code finally}).
  */
 public class DBAction {
-	// Paramètres de connexion : valeurs par défaut, modifiables au lancement
-	// avec -Ddb.host=... -Ddb.port=... -Ddb.name=... -Ddb.user=... -Ddb.password=...
-	private static final String dbHost = System.getProperty("db.host", "localhost");
-	private static final String dbPort = System.getProperty("db.port", "3306");
-	private static final String dbName = System.getProperty("db.name", "ecole3");
+	// Paramètres de connexion. Pour chacun, la première valeur trouvée est utilisée :
+	//   1. propriété Java au lancement : -Ddb.host=... -Ddb.port=... -Ddb.name=... -Ddb.user=... -Ddb.password=...
+	//   2. variable d'environnement    : DB_HOST, DB_PORT, DB_NAME, DB_USER, DB_PASSWORD (Docker, serveur de production)
+	//   3. valeur par défaut           : MySQL local, base ecole3, root / root (développement dans Eclipse)
+	private static final String dbHost = parametre("db.host", "DB_HOST", "localhost");
+	private static final String dbPort = parametre("db.port", "DB_PORT", "3306");
+	private static final String dbName = parametre("db.name", "DB_NAME", "ecole3");
 	private static final String dbPath = "jdbc:mysql://" + dbHost + ":" + dbPort + "/" + dbName
 			+ "?useUnicode=true&characterEncoding=UTF-8";
-	private static final String user = System.getProperty("db.user", "root");
-	private static final String password = System.getProperty("db.password", "root");
+	private static final String user = parametre("db.user", "DB_USER", "root");
+	private static final String password = parametre("db.password", "DB_PASSWORD", "root");
 
 	// Une connexion, un statement et un résultat par thread
 	private static final ThreadLocal<Connection> con = new ThreadLocal<>();
@@ -34,6 +36,22 @@ public class DBAction {
 	private static final ThreadLocal<ResultSet> res = new ThreadLocal<>();
 	// Code d'erreur renvoyé par DBClose (jamais modifié : vaut toujours 0)
 	private static int erreur;
+
+	/**
+	 * Lit un paramètre de connexion : propriété Java, sinon variable d'environnement, sinon valeur par défaut.
+	 *
+	 * @param propriete   nom de la propriété Java (-D...)
+	 * @param environnement nom de la variable d'environnement
+	 * @param defaut      valeur utilisée si aucune des deux n'est définie
+	 * @return la valeur retenue
+	 */
+	private static String parametre(String propriete, String environnement, String defaut) {
+		String valeur = System.getProperty(propriete);
+		if (valeur == null || valeur.isEmpty()) {
+			valeur = System.getenv(environnement);
+		}
+		return valeur == null || valeur.isEmpty() ? defaut : valeur;
+	}
 
 	/**
 	 * Ouvre la connexion à la base de données pour le thread courant.
