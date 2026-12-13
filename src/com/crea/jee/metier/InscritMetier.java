@@ -4,9 +4,8 @@ import java.util.List;
 
 import javax.servlet.http.HttpServletRequest;
 
-import com.crea.jee.dao.EleveDAO;
+import com.crea.jee.dao.DAOFactory;
 import com.crea.jee.dao.InscritDAO;
-import com.crea.jee.dao.UvDAO;
 import com.crea.jee.models.Inscrit;
 import com.crea.jee.models.Uv;
 
@@ -43,7 +42,7 @@ public class InscritMetier extends Metier {
 				erreur(request, "Saisissez le numéro d'un élève.");
 				return liste(request);
 			}
-			List<Inscrit> inscriptions = new InscritDAO().getInscriptionsByEleve(num);
+			List<Inscrit> inscriptions = DAOFactory.getInscritDAO().getInscriptionsByEleve(num);
 			request.setAttribute("inscriptions", inscriptions);
 			request.setAttribute("titre", "Inscriptions de « " + num + " » : " + inscriptions.size() + " résultat(s)");
 			return PAGE_LISTE;
@@ -63,7 +62,7 @@ public class InscritMetier extends Metier {
 				erreur(request, "Saisissez le code d'une UV.");
 				return liste(request);
 			}
-			List<Inscrit> inscriptions = new InscritDAO().getInscriptionsByUv(code);
+			List<Inscrit> inscriptions = DAOFactory.getInscritDAO().getInscriptionsByUv(code);
 			request.setAttribute("inscriptions", inscriptions);
 			request.setAttribute("titre", "Inscriptions à l'UV « " + code + " » : " + inscriptions.size() + " résultat(s)");
 			return PAGE_LISTE;
@@ -104,7 +103,7 @@ public class InscritMetier extends Metier {
 				probleme = "Choisissez un élève et une UV.";
 			} else if (noteTexte != null && (note == null || note < 0 || note > 20)) {
 				probleme = "La note doit être un nombre compris entre 0 et 20 (ou rester vide).";
-			} else if (new EleveDAO().getEleveByNum(num) == null) {
+			} else if (DAOFactory.getEleveDAO().getEleveByNum(num) == null) {
 				probleme = "L'élève « " + num + " » n'existe pas.";
 			} else {
 				try {
@@ -161,7 +160,7 @@ public class InscritMetier extends Metier {
 				erreur(request, "La note doit être un nombre compris entre 0 et 20.");
 				return PAGE_NOTE;
 			}
-			new InscritDAO().updateNote(inscrit.getNum(), inscrit.getCode(), note);
+			DAOFactory.getInscritDAO().updateNote(inscrit.getNum(), inscrit.getCode(), note);
 			succes(request, "La note de l'élève " + inscrit.getNum() + " en " + inscrit.getCode() + " est maintenant " + note + ".");
 			return rediriger("getallInscriptions");
 		} finally {
@@ -180,7 +179,7 @@ public class InscritMetier extends Metier {
 				erreur(request, "Cette inscription est introuvable.");
 				return liste(request);
 			}
-			InscritDAO dao = new InscritDAO();
+			InscritDAO dao = DAOFactory.getInscritDAO();
 			dao.deleteInscription(inscrit.getNum(), inscrit.getCode());
 			succes(request, "L'inscription de " + inscrit.getNum() + " à l'UV " + inscrit.getCode() + " a bien été supprimée.");
 			return retourFicheEleve(request) ? rediriger("getelevebynum", "numelev", inscrit.getNum())
@@ -199,11 +198,11 @@ public class InscritMetier extends Metier {
 	 * ne peut pas être donnée deux fois.
 	 */
 	private static void inscrire(String num, String code, Float note) {
-		Uv uv = new UvDAO().getUvByCodePourMiseAJour(code);
+		Uv uv = DAOFactory.getUvDAO().getUvByCodePourMiseAJour(code);
 		if (uv == null) {
 			throw new RegleMetierException("L'UV « " + code + " » n'existe pas.");
 		}
-		InscritDAO dao = new InscritDAO();
+		InscritDAO dao = DAOFactory.getInscritDAO();
 		if (dao.getInscription(num, code) != null) {
 			throw new RegleMetierException("L'élève « " + num + " » est déjà inscrit à l'UV « " + code + " ».");
 		}
@@ -225,17 +224,17 @@ public class InscritMetier extends Metier {
 		if (num == null || code == null) {
 			return null;
 		}
-		return new InscritDAO().getInscription(num, code);
+		return DAOFactory.getInscritDAO().getInscription(num, code);
 	}
 
 	// charge les listes des menus déroulants du formulaire
 	private static void chargerChoix(HttpServletRequest request) {
-		request.setAttribute("eleves", new EleveDAO().getAllEleves());
-		request.setAttribute("uvs", new UvDAO().getAllUv());
+		request.setAttribute("eleves", DAOFactory.getEleveDAO().getAllEleves());
+		request.setAttribute("uvs", DAOFactory.getUvDAO().getAllUv());
 	}
 
 	private static String liste(HttpServletRequest request) {
-		request.setAttribute("inscriptions", new InscritDAO().getAllInscriptions());
+		request.setAttribute("inscriptions", DAOFactory.getInscritDAO().getAllInscriptions());
 		request.setAttribute("titre", "Toutes les inscriptions");
 		return PAGE_LISTE;
 	}

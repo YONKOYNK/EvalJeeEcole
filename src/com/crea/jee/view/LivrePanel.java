@@ -7,6 +7,7 @@ import java.util.Objects;
 import javax.swing.JComboBox;
 import javax.swing.JTextField;
 
+import com.crea.jee.dao.DAOFactory;
 import com.crea.jee.dao.LivreDAO;
 import com.crea.jee.models.Livre;
 
@@ -19,7 +20,7 @@ public class LivrePanel extends BasePanel {
 
     private static final long serialVersionUID = 1L;
 
-    private final LivreDAO dao = new LivreDAO();
+    private final LivreDAO dao = DAOFactory.getLivreDAO();
 
     // Champs du formulaire
     private final JTextField champCote = new JTextField(15);

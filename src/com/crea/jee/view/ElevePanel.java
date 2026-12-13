@@ -2,6 +2,7 @@ package com.crea.jee.view;
 
 import javax.swing.JTextField;
 
+import com.crea.jee.dao.DAOFactory;
 import com.crea.jee.dao.EleveDAO;
 import com.crea.jee.models.Eleve;
 
@@ -13,7 +14,7 @@ public class ElevePanel extends BasePanel {
 
     private static final long serialVersionUID = 1L;
 
-    private final EleveDAO dao = new EleveDAO();
+    private final EleveDAO dao = DAOFactory.getEleveDAO();
 
     // Champs du formulaire
     private final JTextField champNum = new JTextField(15);

@@ -5,6 +5,7 @@ import java.util.List;
 import javax.swing.JComboBox;
 import javax.swing.JTextField;
 
+import com.crea.jee.dao.DAOFactory;
 import com.crea.jee.dao.UvDAO;
 import com.crea.jee.models.Uv;
 
@@ -16,7 +17,7 @@ public class UvPanel extends BasePanel {
 
     private static final long serialVersionUID = 1L;
 
-    private final UvDAO dao = new UvDAO();
+    private final UvDAO dao = DAOFactory.getUvDAO();
 
     // Champs du formulaire
     private final JTextField champCode = new JTextField(15);

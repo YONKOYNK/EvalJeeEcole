@@ -11,6 +11,7 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import com.crea.jee.dao.DAOFactory;
 import com.crea.jee.dao.UvDAO;
 import com.crea.jee.models.Uv;
 import com.crea.jee.utils.DBAction;
@@ -29,7 +30,7 @@ class UvDAOTest {
     @BeforeAll
     static void setUpBeforeClass() throws Exception {
         DBAction.DBConnexion();
-        uvDAO = new UvDAO();
+        uvDAO = DAOFactory.getUvDAO();
     }
 
     // S'exécute UNE SEULE FOIS à la toute fin

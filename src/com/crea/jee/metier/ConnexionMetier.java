@@ -1,6 +1,6 @@
 package com.crea.jee.metier;
 
-import com.crea.jee.dao.UtilisateurDAO;
+import com.crea.jee.dao.DAOFactory;
 import com.crea.jee.models.Utilisateur;
 import com.crea.jee.utils.DBAction;
 import com.crea.jee.utils.MotDePasse;
@@ -44,7 +44,7 @@ public class ConnexionMetier extends Metier {
 			return new Authentification(Resultat.BASE_INACCESSIBLE, null);
 		}
 		try {
-			Utilisateur compte = new UtilisateurDAO().getUtilisateurByLogin(login);
+			Utilisateur compte = DAOFactory.getUtilisateurDAO().getUtilisateurByLogin(login);
 			if (compte == null) {
 				MotDePasse.verifier(motDePasse, EMPREINTE_FACTICE);
 				return new Authentification(Resultat.REFUSEE, null);

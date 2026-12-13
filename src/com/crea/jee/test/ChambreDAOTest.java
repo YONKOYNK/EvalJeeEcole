@@ -10,6 +10,7 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import com.crea.jee.dao.DAOFactory;
 import com.crea.jee.dao.ChambreDAO;
 import com.crea.jee.models.Chambre;
 import com.crea.jee.utils.DBAction;
@@ -28,7 +29,7 @@ class ChambreDAOTest {
     @BeforeAll
     static void setUpBeforeClass() throws Exception {
         DBAction.DBConnexion(); 
-        chambreDAO = new ChambreDAO();
+        chambreDAO = DAOFactory.getChambreDAO();
     }
 
     // S'exécute UNE SEULE FOIS à la toute fin

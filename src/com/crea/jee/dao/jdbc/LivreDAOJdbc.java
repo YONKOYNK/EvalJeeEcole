@@ -1,0 +1,116 @@
+package com.crea.jee.dao.jdbc;
+
+import com.crea.jee.dao.DAOException;
+import com.crea.jee.dao.LivreDAO;
+import com.crea.jee.models.Livre;
+import com.crea.jee.utils.DBAction;
+import java.sql.*;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Implémentation JDBC de {@link LivreDAO} ({@code PreparedStatement} sur la connexion de {@code DBAction}).
+ * La documentation des méthodes est dans l'interface.
+ */
+public class LivreDAOJdbc implements LivreDAO {
+    // Connexion récupérée depuis DBAction (DBAction.DBConnexion() doit avoir été appelée avant)
+    private Connection conn;
+    public LivreDAOJdbc() { this.conn = DBAction.getCon(); }
+
+    @Override
+    public void addLivre(Livre l) {
+        try (PreparedStatement ps = conn.prepareStatement("INSERT INTO livre (cote, num, titre, datepret) VALUES (?, ?, ?, ?)")) {
+            ps.setString(1, l.getCote());
+            // Si aucun emprunteur, on insère explicitement NULL en base
+            if (l.getNum() != null) ps.setString(2, l.getNum()); else ps.setNull(2, Types.VARCHAR);
+            ps.setString(3, l.getTitre());
+            ps.setDate(4, l.getDatePret());
+            ps.executeUpdate();
+        } catch (SQLException ex) { throw new DAOException(ex); }
+    }
+
+    @Override
+    public Livre getLivreByCote(String cote) {
+        try (PreparedStatement ps = conn.prepareStatement("SELECT * FROM livre WHERE cote = ?")) {
+            ps.setString(1, cote);
+            ResultSet rs = ps.executeQuery();
+            if (rs.next()) return extractLivre(rs);
+        } catch (SQLException ex) { throw new DAOException(ex); }
+        return null;
+    }
+
+    @Override
+    public List<Livre> getLivresPretes(String num) {
+        return getLivresList("SELECT * FROM livre WHERE num = ?", num);
+    }
+
+    @Override
+    public List<Livre> getLivresDisponibles() {
+        return getLivresList("SELECT * FROM livre WHERE num IS NULL", null);
+    }
+
+    @Override
+    public List<Livre> getAllLivres() {
+        return getLivresList("SELECT * FROM livre", null);
+    }
+
+    @Override
+    public void deleteLivre(String cote) {
+        try (PreparedStatement ps = conn.prepareStatement("DELETE FROM livre WHERE cote = ?")) {
+            ps.setString(1, cote); ps.executeUpdate();
+        } catch (SQLException ex) { throw new DAOException(ex); }
+    }
+
+    @Override
+    public void updateEmprunteur(String cote, String num) {
+        try (PreparedStatement ps = conn.prepareStatement("UPDATE livre SET num = ? WHERE cote = ?")) {
+            ps.setString(1, num); ps.setString(2, cote); ps.executeUpdate();
+        } catch (SQLException ex) { throw new DAOException(ex); }
+    }
+
+    @Override
+    public void updateTitre(String cote, String titre) {
+        try (PreparedStatement ps = conn.prepareStatement("UPDATE livre SET titre = ? WHERE cote = ?")) {
+            ps.setString(1, titre); ps.setString(2, cote); ps.executeUpdate();
+        } catch (SQLException ex) { throw new DAOException(ex); }
+    }
+
+    /**
+     * Méthode utilitaire : exécute une requête SELECT avec au plus un paramètre
+     * de type String et convertit chaque ligne du résultat en objet Livre.
+     * @param query requête SQL (avec un "?" si param n'est pas null)
+     * @param param valeur du paramètre, ou null si la requête n'en a pas
+     */
+    private List<Livre> getLivresList(String query, String param) {
+        List<Livre> list = new ArrayList<>();
+        try (PreparedStatement ps = conn.prepareStatement(query)) {
+            if (param != null) ps.setString(1, param);
+            ResultSet rs = ps.executeQuery();
+            while (rs.next()) list.add(extractLivre(rs));
+        } catch (SQLException ex) { throw new DAOException(ex); }
+        return list;
+    }
+
+    @Override
+    public Livre getLivreByCotePourMiseAJour(String cote) {
+        List<Livre> livres = getLivresList("SELECT * FROM livre WHERE cote = ? FOR UPDATE", cote);
+        return livres.isEmpty() ? null : livres.get(0);
+    }
+
+    /** Construit un objet Livre à partir de la ligne courante du ResultSet. */
+    private Livre extractLivre(ResultSet rs) throws SQLException {
+        return new Livre(rs.getString("cote"), rs.getString("num"), rs.getString("titre"), rs.getDate("datepret"));
+    }
+
+    // --- Méthode ajoutée pour la version web ---
+
+    @Override
+    public void updatePret(String cote, String num, Date datePret) {
+        try (PreparedStatement ps = conn.prepareStatement("UPDATE livre SET num = ?, datepret = ? WHERE cote = ?")) {
+            if (num != null) ps.setString(1, num); else ps.setNull(1, Types.VARCHAR);
+            ps.setDate(2, datePret);
+            ps.setString(3, cote);
+            ps.executeUpdate();
+        } catch (SQLException ex) { throw new DAOException(ex); }
+    }
+}

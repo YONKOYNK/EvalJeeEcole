@@ -6,6 +6,7 @@ import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpSession;
 
 import com.crea.jee.controleur.ConnexionControleur;
+import com.crea.jee.dao.DAOFactory;
 import com.crea.jee.dao.StatistiquesDAO;
 import com.crea.jee.dao.UtilisateurDAO;
 import com.crea.jee.models.Utilisateur;
@@ -33,7 +34,7 @@ public class AdminMetier extends Metier {
 			return PAGE_ERREUR;
 		}
 		try {
-			StatistiquesDAO dao = new StatistiquesDAO();
+			StatistiquesDAO dao = DAOFactory.getStatistiquesDAO();
 			Map<String, Object> chiffres = dao.getChiffresCles();
 			request.setAttribute("chiffres", chiffres);
 			request.setAttribute("tauxOccupation", pourcentage(chiffres.get("nbChambresOccupees"), chiffres.get("nbChambres")));
@@ -84,7 +85,7 @@ public class AdminMetier extends Metier {
 				erreur(request, "Choisissez un rôle.");
 				return comptes(request);
 			}
-			UtilisateurDAO dao = new UtilisateurDAO();
+			UtilisateurDAO dao = DAOFactory.getUtilisateurDAO();
 			if (dao.getUtilisateurByLogin(login) != null) {
 				erreur(request, "Le compte « " + login + " » existe déjà.");
 				return comptes(request);
@@ -110,7 +111,7 @@ public class AdminMetier extends Metier {
 		try {
 			String login = Saisie.texte(request.getParameter("login"));
 			Utilisateur.Role role = lireRole(request.getParameter("role"));
-			UtilisateurDAO dao = new UtilisateurDAO();
+			UtilisateurDAO dao = DAOFactory.getUtilisateurDAO();
 			Utilisateur compte = login == null ? null : dao.getUtilisateurByLogin(login);
 			if (compte == null || role == null) {
 				erreur(request, "Ce compte est introuvable.");
@@ -139,7 +140,7 @@ public class AdminMetier extends Metier {
 		try {
 			String login = Saisie.texte(request.getParameter("login"));
 			String motDePasse = request.getParameter("motdepasse");
-			UtilisateurDAO dao = new UtilisateurDAO();
+			UtilisateurDAO dao = DAOFactory.getUtilisateurDAO();
 			if (login == null || dao.getUtilisateurByLogin(login) == null) {
 				erreur(request, "Ce compte est introuvable.");
 				return comptes(request);
@@ -164,7 +165,7 @@ public class AdminMetier extends Metier {
 		}
 		try {
 			String login = Saisie.texte(request.getParameter("login"));
-			UtilisateurDAO dao = new UtilisateurDAO();
+			UtilisateurDAO dao = DAOFactory.getUtilisateurDAO();
 			if (login == null || dao.getUtilisateurByLogin(login) == null) {
 				erreur(request, "Ce compte est introuvable.");
 				return comptes(request);
@@ -185,7 +186,7 @@ public class AdminMetier extends Metier {
 
 	// liste des comptes (la connexion doit être ouverte)
 	private static String comptes(HttpServletRequest request) {
-		request.setAttribute("comptes", new UtilisateurDAO().getAllUtilisateurs());
+		request.setAttribute("comptes", DAOFactory.getUtilisateurDAO().getAllUtilisateurs());
 		request.setAttribute("roles", Utilisateur.Role.values());
 		return PAGE_COMPTES;
 	}

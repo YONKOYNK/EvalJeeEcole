@@ -10,6 +10,7 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import com.crea.jee.dao.DAOFactory;
 import com.crea.jee.dao.EleveDAO;
 import com.crea.jee.models.Eleve;
 import com.crea.jee.utils.DBAction;
@@ -28,7 +29,7 @@ class EleveDAOTest {
     @BeforeAll
     static void setUpBeforeClass() throws Exception {
         DBAction.DBConnexion(); // Ouverture de la base via la classe du prof
-        eleveDAO = new EleveDAO();
+        eleveDAO = DAOFactory.getEleveDAO();
     }
 
     // S'exécute UNE SEULE FOIS à la toute fin

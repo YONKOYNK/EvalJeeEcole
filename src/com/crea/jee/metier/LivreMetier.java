@@ -5,7 +5,7 @@ import java.util.List;
 
 import javax.servlet.http.HttpServletRequest;
 
-import com.crea.jee.dao.EleveDAO;
+import com.crea.jee.dao.DAOFactory;
 import com.crea.jee.dao.EmpruntDAO;
 import com.crea.jee.dao.LivreDAO;
 import com.crea.jee.models.Livre;
@@ -38,7 +38,7 @@ public class LivreMetier extends Metier {
 			return PAGE_ERREUR;
 		}
 		try {
-			request.setAttribute("livres", new LivreDAO().getLivresDisponibles());
+			request.setAttribute("livres", DAOFactory.getLivreDAO().getLivresDisponibles());
 			request.setAttribute("titre", "Livres disponibles");
 			return PAGE_LISTE;
 		} finally {
@@ -57,7 +57,7 @@ public class LivreMetier extends Metier {
 				erreur(request, "Saisissez le numéro d'un élève.");
 				return liste(request);
 			}
-			List<Livre> livres = new LivreDAO().getLivresPretes(num);
+			List<Livre> livres = DAOFactory.getLivreDAO().getLivresPretes(num);
 			request.setAttribute("livres", livres);
 			request.setAttribute("titre", "Livres empruntés par « " + num + " » : " + livres.size() + " résultat(s)");
 			return PAGE_LISTE;
@@ -109,7 +109,7 @@ public class LivreMetier extends Metier {
 			return PAGE_ERREUR;
 		}
 		try {
-			LivreDAO dao = new LivreDAO();
+			LivreDAO dao = DAOFactory.getLivreDAO();
 			if (dao.getLivreByCote(cote) != null) {
 				erreur(request, "Un livre avec la cote « " + cote + " » existe déjà.");
 				return PAGE_FORMULAIRE;
@@ -134,13 +134,13 @@ public class LivreMetier extends Metier {
 		}
 		try {
 			String cote = Saisie.texte(request.getParameter("cotelivre"));
-			Livre livre = cote == null ? null : new LivreDAO().getLivreByCote(cote);
+			Livre livre = cote == null ? null : DAOFactory.getLivreDAO().getLivreByCote(cote);
 			if (livre == null) {
 				erreur(request, "Ce livre est introuvable.");
 				return liste(request);
 			}
 			request.setAttribute("livre", livre);
-			request.setAttribute("eleves", new EleveDAO().getAllEleves());
+			request.setAttribute("eleves", DAOFactory.getEleveDAO().getAllEleves());
 			return PAGE_FORMULAIRE;
 		} finally {
 			fermer();
@@ -160,7 +160,7 @@ public class LivreMetier extends Metier {
 			return PAGE_ERREUR;
 		}
 		try {
-			LivreDAO dao = new LivreDAO();
+			LivreDAO dao = DAOFactory.getLivreDAO();
 			Livre ancien = cote == null ? null : dao.getLivreByCote(cote);
 			if (ancien == null) {
 				erreur(request, "Ce livre est introuvable.");
@@ -168,13 +168,13 @@ public class LivreMetier extends Metier {
 			}
 			// en cas d'erreur, on remet ce que l'utilisateur a saisi
 			request.setAttribute("livre", new Livre(cote, emprunteur, titre, ancien.getDatePret()));
-			request.setAttribute("eleves", new EleveDAO().getAllEleves());
+			request.setAttribute("eleves", DAOFactory.getEleveDAO().getAllEleves());
 
 			if (titre == null || titre.length() > 100) {
 				erreur(request, "Le titre est obligatoire (100 caractères maximum).");
 				return PAGE_FORMULAIRE;
 			}
-			if (emprunteur != null && new EleveDAO().getEleveByNum(emprunteur) == null) {
+			if (emprunteur != null && DAOFactory.getEleveDAO().getEleveByNum(emprunteur) == null) {
 				erreur(request, "L'élève « " + emprunteur + " » n'existe pas.");
 				return PAGE_FORMULAIRE;
 			}
@@ -199,7 +199,7 @@ public class LivreMetier extends Metier {
 		}
 		try {
 			String cote = Saisie.texte(request.getParameter("cotelivre"));
-			LivreDAO dao = new LivreDAO();
+			LivreDAO dao = DAOFactory.getLivreDAO();
 			if (cote == null || dao.getLivreByCote(cote) == null) {
 				erreur(request, "Ce livre est introuvable.");
 				return liste(request);
@@ -225,7 +225,7 @@ public class LivreMetier extends Metier {
 		try {
 			if (cote == null || num == null) {
 				erreur(request, "Choisissez un livre et un élève.");
-			} else if (new EleveDAO().getEleveByNum(num) == null) {
+			} else if (DAOFactory.getEleveDAO().getEleveByNum(num) == null) {
 				erreur(request, "L'élève « " + num + " » n'existe pas.");
 			} else {
 				try {
@@ -277,7 +277,7 @@ public class LivreMetier extends Metier {
 	 * @param remplacer false pour refuser le prêt d'un livre déjà emprunté par un autre élève
 	 */
 	static void changerEmprunteur(String cote, String nouveau, boolean remplacer) {
-		LivreDAO livreDAO = new LivreDAO();
+		LivreDAO livreDAO = DAOFactory.getLivreDAO();
 		Livre livre = cote == null ? null : livreDAO.getLivreByCotePourMiseAJour(cote);
 		if (livre == null) {
 			throw new RegleMetierException("Ce livre est introuvable.");
@@ -293,7 +293,7 @@ public class LivreMetier extends Metier {
 			throw new RegleMetierException("Le livre « " + cote + " » est déjà emprunté par " + ancien
 					+ " : il doit d'abord être rendu.");
 		}
-		EmpruntDAO empruntDAO = new EmpruntDAO();
+		EmpruntDAO empruntDAO = DAOFactory.getEmpruntDAO();
 		if (ancien != null) {
 			empruntDAO.cloturerEmprunt(cote);
 		}
@@ -314,23 +314,23 @@ public class LivreMetier extends Metier {
 	}
 
 	private static String liste(HttpServletRequest request) {
-		request.setAttribute("livres", new LivreDAO().getAllLivres());
+		request.setAttribute("livres", DAOFactory.getLivreDAO().getAllLivres());
 		request.setAttribute("titre", "Tous les livres");
 		return PAGE_LISTE;
 	}
 
 	private static String fiche(HttpServletRequest request, String cote) {
-		Livre livre = new LivreDAO().getLivreByCote(cote);
+		Livre livre = DAOFactory.getLivreDAO().getLivreByCote(cote);
 		if (livre == null) {
 			erreur(request, "Le livre « " + cote + " » est introuvable.");
 			return liste(request);
 		}
 		request.setAttribute("livre", livre);
 		if (livre.getNum() != null) {
-			request.setAttribute("emprunteur", new EleveDAO().getEleveByNum(livre.getNum()));
+			request.setAttribute("emprunteur", DAOFactory.getEleveDAO().getEleveByNum(livre.getNum()));
 		}
-		request.setAttribute("historique", new EmpruntDAO().getHistoriqueLivre(cote));
-		request.setAttribute("eleves", new EleveDAO().getAllEleves());
+		request.setAttribute("historique", DAOFactory.getEmpruntDAO().getHistoriqueLivre(cote));
+		request.setAttribute("eleves", DAOFactory.getEleveDAO().getAllEleves());
 		return PAGE_FICHE;
 	}
 }

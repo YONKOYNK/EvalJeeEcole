@@ -4,6 +4,7 @@ import java.util.List;
 
 import javax.servlet.http.HttpServletRequest;
 
+import com.crea.jee.dao.DAOFactory;
 import com.crea.jee.dao.InscritDAO;
 import com.crea.jee.dao.UvDAO;
 import com.crea.jee.models.Inscrit;
@@ -58,7 +59,7 @@ public class UvMetier extends Metier {
 				erreur(request, "Le nombre d'heures doit être un nombre entier.");
 				return liste(request);
 			}
-			List<Uv> uvs = new UvDAO().getUvByNbhSup(min);
+			List<Uv> uvs = DAOFactory.getUvDAO().getUvByNbhSup(min);
 			request.setAttribute("uvs", uvs);
 			request.setAttribute("titre", "UV de plus de " + min + " heures : " + uvs.size() + " résultat(s)");
 			return PAGE_LISTE;
@@ -93,7 +94,7 @@ public class UvMetier extends Metier {
 			return PAGE_ERREUR;
 		}
 		try {
-			UvDAO dao = new UvDAO();
+			UvDAO dao = DAOFactory.getUvDAO();
 			if (dao.getUvByCode(code) != null) {
 				erreur(request, "Une UV avec le code « " + code + " » existe déjà.");
 				return PAGE_FORMULAIRE;
@@ -118,7 +119,7 @@ public class UvMetier extends Metier {
 		}
 		try {
 			String code = Saisie.texte(request.getParameter("codeuv"));
-			Uv uv = code == null ? null : new UvDAO().getUvByCode(code);
+			Uv uv = code == null ? null : DAOFactory.getUvDAO().getUvByCode(code);
 			if (uv == null) {
 				erreur(request, "Cette UV est introuvable.");
 				return liste(request);
@@ -148,7 +149,7 @@ public class UvMetier extends Metier {
 			return PAGE_ERREUR;
 		}
 		try {
-			UvDAO dao = new UvDAO();
+			UvDAO dao = DAOFactory.getUvDAO();
 			if (dao.getUvByCode(code) == null) {
 				erreur(request, "Cette UV est introuvable.");
 				return liste(request);
@@ -180,14 +181,14 @@ public class UvMetier extends Metier {
 		}
 		try {
 			String code = Saisie.texte(request.getParameter("codeuv"));
-			UvDAO dao = new UvDAO();
+			UvDAO dao = DAOFactory.getUvDAO();
 			if (code == null || dao.getUvByCode(code) == null) {
 				erreur(request, "Cette UV est introuvable.");
 				return liste(request);
 			}
 			// les inscriptions puis l'UV : une seule transaction
 			enTransaction(() -> {
-				InscritDAO inscritDAO = new InscritDAO();
+				InscritDAO inscritDAO = DAOFactory.getInscritDAO();
 				for (Inscrit inscrit : inscritDAO.getInscriptionsByUv(code)) {
 					inscritDAO.deleteInscription(inscrit.getNum(), code);
 				}
@@ -239,19 +240,19 @@ public class UvMetier extends Metier {
 	}
 
 	private static String liste(HttpServletRequest request) {
-		request.setAttribute("uvs", new UvDAO().getAllUv());
+		request.setAttribute("uvs", DAOFactory.getUvDAO().getAllUv());
 		request.setAttribute("titre", "Toutes les UV");
 		return PAGE_LISTE;
 	}
 
 	private static String fiche(HttpServletRequest request, String code) {
-		Uv uv = new UvDAO().getUvByCode(code);
+		Uv uv = DAOFactory.getUvDAO().getUvByCode(code);
 		if (uv == null) {
 			erreur(request, "L'UV « " + code + " » est introuvable.");
 			return liste(request);
 		}
 		request.setAttribute("uv", uv);
-		request.setAttribute("inscriptions", new InscritDAO().getInscriptionsByUv(code));
+		request.setAttribute("inscriptions", DAOFactory.getInscritDAO().getInscriptionsByUv(code));
 		return PAGE_FICHE;
 	}
 }

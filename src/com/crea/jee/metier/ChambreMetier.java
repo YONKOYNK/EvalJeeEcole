@@ -2,6 +2,7 @@ package com.crea.jee.metier;
 
 import javax.servlet.http.HttpServletRequest;
 
+import com.crea.jee.dao.DAOFactory;
 import com.crea.jee.dao.ChambreDAO;
 import com.crea.jee.dao.EleveDAO;
 import com.crea.jee.models.Chambre;
@@ -36,7 +37,7 @@ public class ChambreMetier extends Metier {
 			return PAGE_ERREUR;
 		}
 		try {
-			request.setAttribute("chambres", new ChambreDAO().getChambresNonOccupees());
+			request.setAttribute("chambres", DAOFactory.getChambreDAO().getChambresNonOccupees());
 			request.setAttribute("titre", "Chambres libres");
 			return PAGE_LISTE;
 		} finally {
@@ -68,7 +69,7 @@ public class ChambreMetier extends Metier {
 		}
 		try {
 			request.setAttribute("modeAjout", Boolean.TRUE);
-			request.setAttribute("eleves", new EleveDAO().getAllEleves());
+			request.setAttribute("eleves", DAOFactory.getEleveDAO().getAllEleves());
 			return PAGE_FORMULAIRE;
 		} finally {
 			fermer();
@@ -94,7 +95,7 @@ public class ChambreMetier extends Metier {
 			if (prix == null || prix <= 0) {
 				return formulaireAvecErreur(request, "Le prix doit être un nombre positif.");
 			}
-			ChambreDAO dao = new ChambreDAO();
+			ChambreDAO dao = DAOFactory.getChambreDAO();
 			if (dao.getChambreByNo(no) != null) {
 				return formulaireAvecErreur(request, "La chambre n° " + no + " existe déjà.");
 			}
@@ -106,7 +107,7 @@ public class ChambreMetier extends Metier {
 			enTransaction(() -> {
 				dao.addChambre(new Chambre(no, occupant, prix));
 				if (occupant != null) {
-					new EleveDAO().updateChambre(occupant, no);
+					DAOFactory.getEleveDAO().updateChambre(occupant, no);
 				}
 			});
 			request.removeAttribute("modeAjout");
@@ -124,13 +125,13 @@ public class ChambreMetier extends Metier {
 		}
 		try {
 			Integer no = Saisie.entier(request.getParameter("nochambre"));
-			Chambre chambre = no == null ? null : new ChambreDAO().getChambreByNo(no);
+			Chambre chambre = no == null ? null : DAOFactory.getChambreDAO().getChambreByNo(no);
 			if (chambre == null) {
 				erreur(request, "Cette chambre est introuvable.");
 				return liste(request);
 			}
 			request.setAttribute("chambre", chambre);
-			request.setAttribute("eleves", new EleveDAO().getAllEleves());
+			request.setAttribute("eleves", DAOFactory.getEleveDAO().getAllEleves());
 			return PAGE_FORMULAIRE;
 		} finally {
 			fermer();
@@ -147,7 +148,7 @@ public class ChambreMetier extends Metier {
 			return PAGE_ERREUR;
 		}
 		try {
-			ChambreDAO dao = new ChambreDAO();
+			ChambreDAO dao = DAOFactory.getChambreDAO();
 			Chambre ancienne = no == null ? null : dao.getChambreByNo(no);
 			if (ancienne == null) {
 				erreur(request, "Cette chambre est introuvable.");
@@ -167,7 +168,7 @@ public class ChambreMetier extends Metier {
 				dao.updatePrix(no, prix);
 				dao.updateOccupant(no, occupant);
 				// la colonne eleve.no suit : l'ancien occupant n'a plus de chambre, le nouveau reçoit celle-ci
-				EleveDAO eleveDAO = new EleveDAO();
+				EleveDAO eleveDAO = DAOFactory.getEleveDAO();
 				if (ancienne.getNum() != null && !ancienne.getNum().equals(occupant)) {
 					eleveDAO.updateChambre(ancienne.getNum(), null);
 				}
@@ -189,7 +190,7 @@ public class ChambreMetier extends Metier {
 		}
 		try {
 			Integer no = Saisie.entier(request.getParameter("nochambre"));
-			ChambreDAO dao = new ChambreDAO();
+			ChambreDAO dao = DAOFactory.getChambreDAO();
 			Chambre chambre = no == null ? null : dao.getChambreByNo(no);
 			if (chambre == null) {
 				erreur(request, "Cette chambre est introuvable.");
@@ -197,7 +198,7 @@ public class ChambreMetier extends Metier {
 			}
 			enTransaction(() -> {
 				if (chambre.getNum() != null) {
-					new EleveDAO().updateChambre(chambre.getNum(), null);
+					DAOFactory.getEleveDAO().updateChambre(chambre.getNum(), null);
 				}
 				dao.deleteChambre(no);
 			});
@@ -215,10 +216,10 @@ public class ChambreMetier extends Metier {
 		if (occupant == null) {
 			return null;
 		}
-		if (new EleveDAO().getEleveByNum(occupant) == null) {
+		if (DAOFactory.getEleveDAO().getEleveByNum(occupant) == null) {
 			return "L'élève « " + occupant + " » n'existe pas.";
 		}
-		Chambre autre = new ChambreDAO().getChambreByOccupant(occupant);
+		Chambre autre = DAOFactory.getChambreDAO().getChambreByOccupant(occupant);
 		if (autre != null && autre.getNo() != no) {
 			return "L'élève « " + occupant + " » occupe déjà la chambre n° " + autre.getNo() + ".";
 		}
@@ -229,25 +230,25 @@ public class ChambreMetier extends Metier {
 	// (la connexion doit être ouverte)
 	private static String formulaireAvecErreur(HttpServletRequest request, String message) {
 		erreur(request, message);
-		request.setAttribute("eleves", new EleveDAO().getAllEleves());
+		request.setAttribute("eleves", DAOFactory.getEleveDAO().getAllEleves());
 		return PAGE_FORMULAIRE;
 	}
 
 	private static String liste(HttpServletRequest request) {
-		request.setAttribute("chambres", new ChambreDAO().getAllChambres());
+		request.setAttribute("chambres", DAOFactory.getChambreDAO().getAllChambres());
 		request.setAttribute("titre", "Toutes les chambres");
 		return PAGE_LISTE;
 	}
 
 	private static String fiche(HttpServletRequest request, int no) {
-		Chambre chambre = new ChambreDAO().getChambreByNo(no);
+		Chambre chambre = DAOFactory.getChambreDAO().getChambreByNo(no);
 		if (chambre == null) {
 			erreur(request, "La chambre n° " + no + " est introuvable.");
 			return liste(request);
 		}
 		request.setAttribute("chambre", chambre);
 		if (chambre.getNum() != null) {
-			request.setAttribute("occupant", new EleveDAO().getEleveByNum(chambre.getNum()));
+			request.setAttribute("occupant", DAOFactory.getEleveDAO().getEleveByNum(chambre.getNum()));
 		}
 		return PAGE_FICHE;
 	}

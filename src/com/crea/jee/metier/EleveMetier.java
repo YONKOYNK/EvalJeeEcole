@@ -6,12 +6,10 @@ import java.util.Set;
 
 import javax.servlet.http.HttpServletRequest;
 
+import com.crea.jee.dao.DAOFactory;
 import com.crea.jee.dao.ChambreDAO;
 import com.crea.jee.dao.EleveDAO;
-import com.crea.jee.dao.EmpruntDAO;
 import com.crea.jee.dao.InscritDAO;
-import com.crea.jee.dao.LivreDAO;
-import com.crea.jee.dao.UvDAO;
 import com.crea.jee.models.Chambre;
 import com.crea.jee.models.Eleve;
 import com.crea.jee.models.Inscrit;
@@ -112,7 +110,7 @@ public class EleveMetier extends Metier {
 			return PAGE_ERREUR;
 		}
 		try {
-			EleveDAO dao = new EleveDAO();
+			EleveDAO dao = DAOFactory.getEleveDAO();
 			if (dao.getEleveByNum(num) != null) {
 				erreur(request, "Un élève avec le numéro « " + num + " » existe déjà.");
 				return PAGE_FORMULAIRE;
@@ -136,7 +134,7 @@ public class EleveMetier extends Metier {
 			return PAGE_ERREUR;
 		}
 		try {
-			Eleve eleve = new EleveDAO().getEleveByNum(Saisie.texte(request.getParameter("numelev")));
+			Eleve eleve = DAOFactory.getEleveDAO().getEleveByNum(Saisie.texte(request.getParameter("numelev")));
 			if (eleve == null) {
 				erreur(request, "Cet élève est introuvable.");
 				return listeApresMessage(request);
@@ -178,7 +176,7 @@ public class EleveMetier extends Metier {
 			return PAGE_ERREUR;
 		}
 		try {
-			EleveDAO dao = new EleveDAO();
+			EleveDAO dao = DAOFactory.getEleveDAO();
 			if (num == null || dao.getEleveByNum(num) == null) {
 				erreur(request, "Cet élève est introuvable.");
 				return listeApresMessage(request);
@@ -222,7 +220,7 @@ public class EleveMetier extends Metier {
 		}
 		try {
 			String num = Saisie.texte(request.getParameter("numelev"));
-			EleveDAO eleveDAO = new EleveDAO();
+			EleveDAO eleveDAO = DAOFactory.getEleveDAO();
 			if (num == null || eleveDAO.getEleveByNum(num) == null) {
 				erreur(request, "Cet élève est introuvable.");
 				return listeApresMessage(request);
@@ -230,17 +228,17 @@ public class EleveMetier extends Metier {
 
 			enTransaction(() -> {
 				// 1. libérer la chambre
-				ChambreDAO chambreDAO = new ChambreDAO();
+				ChambreDAO chambreDAO = DAOFactory.getChambreDAO();
 				Chambre chambre = chambreDAO.getChambreByOccupant(num);
 				if (chambre != null) {
 					chambreDAO.updateOccupant(chambre.getNo(), null);
 				}
 				// 2. rendre les livres empruntés (l'historique garde la trace de l'emprunt, clôturé)
-				for (Livre livre : new LivreDAO().getLivresPretes(num)) {
+				for (Livre livre : DAOFactory.getLivreDAO().getLivresPretes(num)) {
 					LivreMetier.changerEmprunteur(livre.getCote(), null, true);
 				}
 				// 3. supprimer les inscriptions
-				InscritDAO inscritDAO = new InscritDAO();
+				InscritDAO inscritDAO = DAOFactory.getInscritDAO();
 				for (Inscrit inscrit : inscritDAO.getInscriptionsByEleve(num)) {
 					inscritDAO.deleteInscription(num, inscrit.getCode());
 				}
@@ -281,25 +279,25 @@ public class EleveMetier extends Metier {
 
 	// charge la fiche complète d'un élève (chambre, livres, inscriptions) ; la connexion doit être ouverte
 	private static String afficherFiche(HttpServletRequest request, String num) {
-		Eleve eleve = new EleveDAO().getEleveByNum(num);
+		Eleve eleve = DAOFactory.getEleveDAO().getEleveByNum(num);
 		if (eleve == null) {
 			erreur(request, "L'élève « " + num + " » est introuvable.");
 			return listeApresMessage(request);
 		}
 		request.setAttribute("eleve", eleve);
-		request.setAttribute("chambre", new ChambreDAO().getChambreByOccupant(num));
-		request.setAttribute("livres", new LivreDAO().getLivresPretes(num));
-		List<Inscrit> inscriptions = new InscritDAO().getInscriptionsByEleve(num);
+		request.setAttribute("chambre", DAOFactory.getChambreDAO().getChambreByOccupant(num));
+		request.setAttribute("livres", DAOFactory.getLivreDAO().getLivresPretes(num));
+		List<Inscrit> inscriptions = DAOFactory.getInscritDAO().getInscriptionsByEleve(num);
 		request.setAttribute("inscriptions", inscriptions);
-		request.setAttribute("historique", new EmpruntDAO().getHistoriqueEleve(num));
+		request.setAttribute("historique", DAOFactory.getEmpruntDAO().getHistoriqueEleve(num));
 		// choix proposés par les formulaires d'association de la fiche (affichés seulement à l'administrateur)
-		request.setAttribute("chambresLibres", new ChambreDAO().getChambresNonOccupees());
-		request.setAttribute("livresDisponibles", new LivreDAO().getLivresDisponibles());
+		request.setAttribute("chambresLibres", DAOFactory.getChambreDAO().getChambresNonOccupees());
+		request.setAttribute("livresDisponibles", DAOFactory.getLivreDAO().getLivresDisponibles());
 		Set<String> dejaInscrit = new HashSet<>();
 		for (Inscrit inscrit : inscriptions) {
 			dejaInscrit.add(inscrit.getCode());
 		}
-		List<Uv> uvsProposees = new UvDAO().getAllUv();
+		List<Uv> uvsProposees = DAOFactory.getUvDAO().getAllUv();
 		uvsProposees.removeIf(uv -> dejaInscrit.contains(uv.getCode()));
 		request.setAttribute("uvsProposees", uvsProposees);
 		return PAGE_FICHE;
@@ -320,7 +318,7 @@ public class EleveMetier extends Metier {
 			return PAGE_ERREUR;
 		}
 		try {
-			if (num == null || new EleveDAO().getEleveByNum(num) == null) {
+			if (num == null || DAOFactory.getEleveDAO().getEleveByNum(num) == null) {
 				erreur(request, "Cet élève est introuvable.");
 				return listeApresMessage(request);
 			}
@@ -330,8 +328,8 @@ public class EleveMetier extends Metier {
 			}
 			try {
 				enTransaction(() -> {
-					ChambreDAO chambreDAO = new ChambreDAO();
-					EleveDAO eleveDAO = new EleveDAO();
+					ChambreDAO chambreDAO = DAOFactory.getChambreDAO();
+					EleveDAO eleveDAO = DAOFactory.getEleveDAO();
 					Chambre nouvelle = null;
 					if (no != null) {
 						nouvelle = chambreDAO.getChambreByNoPourMiseAJour(no);
@@ -379,7 +377,7 @@ public class EleveMetier extends Metier {
 		}
 		boolean decroissant = "desc".equals(request.getParameter("ordre"));
 
-		List<Eleve> eleves = new EleveDAO().rechercherEleves(texte, avecChambre, tri, decroissant);
+		List<Eleve> eleves = DAOFactory.getEleveDAO().rechercherEleves(texte, avecChambre, tri, decroissant);
 		request.setAttribute("eleves", eleves);
 		request.setAttribute("q", texte);
 		request.setAttribute("filtreChambre", avecChambre == null ? "" : filtreChambre);

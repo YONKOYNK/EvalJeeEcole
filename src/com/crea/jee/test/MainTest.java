@@ -22,11 +22,11 @@ public class MainTest {
         System.out.println("Connexion réussie !");
 
         // 2. Initialisation des DAOs 
-        EleveDAO eleveDAO = new EleveDAO();
-        ChambreDAO chambreDAO = new ChambreDAO();
-        LivreDAO livreDAO = new LivreDAO();
-        UvDAO uvDAO = new UvDAO();
-        InscritDAO inscritDAO = new InscritDAO();
+        EleveDAO eleveDAO = DAOFactory.getEleveDAO();
+        ChambreDAO chambreDAO = DAOFactory.getChambreDAO();
+        LivreDAO livreDAO = DAOFactory.getLivreDAO();
+        UvDAO uvDAO = DAOFactory.getUvDAO();
+        InscritDAO inscritDAO = DAOFactory.getInscritDAO();
 
         System.out.println("=========================================");
         System.out.println("      DÉBUT DES TESTS DU PROJET JEE      ");

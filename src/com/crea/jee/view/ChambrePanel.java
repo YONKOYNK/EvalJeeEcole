@@ -6,6 +6,7 @@ import java.util.Objects;
 import javax.swing.JComboBox;
 import javax.swing.JTextField;
 
+import com.crea.jee.dao.DAOFactory;
 import com.crea.jee.dao.ChambreDAO;
 import com.crea.jee.models.Chambre;
 
@@ -18,7 +19,7 @@ public class ChambrePanel extends BasePanel {
 
     private static final long serialVersionUID = 1L;
 
-    private final ChambreDAO dao = new ChambreDAO();
+    private final ChambreDAO dao = DAOFactory.getChambreDAO();
 
     // Champs du formulaire
     private final JTextField champNo = new JTextField(15);

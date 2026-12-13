@@ -11,6 +11,7 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import com.crea.jee.dao.DAOFactory;
 import com.crea.jee.dao.LivreDAO;
 import com.crea.jee.models.Livre;
 import com.crea.jee.utils.DBAction;
@@ -30,7 +31,7 @@ class LivreDAOTest {
     @BeforeAll
     static void setUpBeforeClass() throws Exception {
         DBAction.DBConnexion();
-        livreDAO = new LivreDAO();
+        livreDAO = DAOFactory.getLivreDAO();
     }
 
     // S'exécute UNE SEULE FOIS à la toute fin

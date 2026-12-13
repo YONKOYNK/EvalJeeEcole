@@ -2,6 +2,7 @@ package com.crea.jee.view;
 
 import javax.swing.JTextField;
 
+import com.crea.jee.dao.DAOFactory;
 import com.crea.jee.dao.InscritDAO;
 import com.crea.jee.models.Inscrit;
 
@@ -14,7 +15,7 @@ public class InscritPanel extends BasePanel {
 
     private static final long serialVersionUID = 1L;
 
-    private final InscritDAO dao = new InscritDAO();
+    private final InscritDAO dao = DAOFactory.getInscritDAO();
 
     // Champs du formulaire
     private final JTextField champCode = new JTextField(15);
