@@ -214,6 +214,22 @@ navigateur ◀── eleves.jsp (vue) ◀── forward ◀───────
 | Inscriptions | `getallInscriptions`, `getinscriptionsbyeleve`, `getinscriptionsbyuv`, `formaddinscription`, `addInscription`, `formupdatenote`, `updateNote`, `deleteInscription` |
 | Administration | `admintableaudebord`, `admincomptes`, `addCompte`, `updateRoleCompte`, `updateMotDePasseCompte`, `deleteCompte` |
 
+**Cycle d'une requête** (forward ou redirect) :
+
+```
+Consultation (GET)            navigateur ─GET─▶ contrôleur ─▶ métier ─▶ DAO ─▶ forward vers la JSP ─▶ page
+Modification réussie (POST)   navigateur ─POST─▶ contrôleur ─▶ métier (transaction) ─▶ 303 See Other
+                              navigateur ─GET─▶ contrôleur ─▶ fiche ou liste, avec le message « flash »
+Erreur de saisie (POST)       navigateur ─POST─▶ contrôleur ─▶ métier ─▶ forward vers le formulaire pré-rempli + erreur
+```
+
+- **Post / Redirect / Get** : après un ajout, une modification ou une suppression réussis, la méthode métier renvoie
+  `rediriger("getelevebynum", "numelev", num)` au lieu d'une JSP. Le contrôleur répond **303 See Other** : le
+  navigateur affiche la fiche ou la liste avec une requête GET. Actualiser la page (F5) ou revenir en arrière
+  ne renvoie donc jamais le formulaire une deuxième fois (pas de double ajout ni de double suppression).
+- Le message de succès passe d'une requête à l'autre par la **session** (« message flash ») et n'est affiché qu'une fois.
+- **Forward** seulement pour les consultations et pour réafficher un formulaire en erreur (les valeurs saisies sont conservées).
+
 Règles importantes :
 - Les actions `add...`, `update...` et `delete...` n'acceptent que **POST** (jamais un simple lien).
 - Les actions `form...`, `add...`, `update...`, `delete...` et `admin...` sont réservées à l'administrateur (voir plus haut).
