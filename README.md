@@ -155,6 +155,24 @@ changer le rôle, changer le mot de passe, supprimer. L'administrateur connecté
 ni supprimer son compte : il reste donc toujours au moins un administrateur. Un changement de rôle s'applique
 à la prochaine connexion du compte concerné.
 
+## Recherche et tri des élèves
+
+La liste des élèves (`idaction=getallEleves`) accepte des paramètres facultatifs, tous conservés quand on change de tri :
+
+| Paramètre | Valeurs | Effet |
+|---|---|---|
+| `q` | texte | recherche **partielle** dans le numéro, le nom et l'adresse (`LIKE '%…%'`), sans tenir compte des majuscules ni des accents (« eloise » trouve « Éloïse ») |
+| `chambre` | `avec` / `sans` | seulement les élèves logés, ou sans chambre |
+| `tri` | `num`, `nom`, `age`, `adresse`, `chambre` | colonne de tri (par défaut : `nom`) ; les valeurs vides sont toujours à la fin |
+| `ordre` | `asc` / `desc` | sens du tri |
+
+- Les **en-têtes du tableau sont cliquables** : un clic trie par la colonne (▲), un second inverse l'ordre (▼).
+  Balise réutilisable `WEB-INF/tags/colonne-tri.tag` (avec `aria-sort` pour les lecteurs d'écran).
+- **Sécurité** : le texte cherché passe par un `PreparedStatement`, et `%` et `_` y sont protégés (`ESCAPE`) pour
+  être cherchés tels quels. Un `ORDER BY` ne peut pas recevoir de paramètre `?` : la colonne de tri est prise
+  dans une **liste blanche** (`EleveDAO.COLONNES_TRI`), toute autre valeur est ignorée (pas d'injection SQL).
+- « Fiche n° » ouvre directement la fiche d'un élève à partir de son numéro.
+
 ## Mises à jour en cascade, transactions et intégrité
 
 Le projet utilise JDBC (pas JPA) : l'équivalent des `CascadeType` de JPA est configuré **dans la base**,
@@ -207,7 +225,7 @@ navigateur ◀── eleves.jsp (vue) ◀── forward ◀───────
 
 | Rubrique | Actions (`idaction`) |
 |---|---|
-| Élèves | `getallEleves`, `getelevebynum`, `getelevesbynom`, `formaddeleve`, `addEleve`, `formupdateeleve`, `updateEleve`, `deleteEleve` |
+| Élèves | `getallEleves` (+ `q`, `chambre`, `tri`, `ordre`), `getelevebynum`, `getelevesbynom`, `formaddeleve`, `addEleve`, `formupdateeleve`, `updateEleve`, `deleteEleve` |
 | Chambres | `getallChambres`, `getchambreslibres`, `getchambrebyno`, `formaddchambre`, `addChambre`, `formupdatechambre`, `updateChambre`, `deleteChambre` |
 | Livres | `getallLivres`, `getlivresdispo`, `getlivresbyeleve`, `getlivrebycote`, `formaddlivre`, `addLivre`, `formupdatelivre`, `updateLivre`, `deleteLivre` |
 | UV | `getallUvs`, `getuvbycode`, `getuvsbynbh`, `formadduv`, `addUv`, `formupdateuv`, `updateUv`, `deleteUv` |
