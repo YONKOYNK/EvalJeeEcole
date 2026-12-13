@@ -23,5 +23,12 @@
 		<app:lien idaction="getallUvs" libelle="Voir les UV" classe="bouton" /></div>
 	<div class="tuile"><h2>Inscriptions</h2><p>Élèves inscrits aux UV, notes.</p>
 		<app:lien idaction="getallInscriptions" libelle="Voir les inscriptions" classe="bouton" /></div>
+	<c:if test="${sessionScope.utilisateur.admin}">
+	<div class="tuile tuile-admin"><h2>Administration</h2><p>Tableau de bord, statistiques, comptes.</p>
+		<app:lien idaction="admintableaudebord" libelle="Ouvrir le tableau de bord" classe="bouton" /></div>
+	</c:if>
 </div>
+<c:if test="${not sessionScope.utilisateur.admin}">
+	<p class="info">Votre compte permet de consulter les données. Les modifications sont réservées à l'administrateur.</p>
+</c:if>
 <jsp:include page="/WEB-INF/vues/pied.jsp" />

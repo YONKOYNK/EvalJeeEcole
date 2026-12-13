@@ -18,6 +18,8 @@
 		<app:lien idaction="getallLivres" libelle="Livres" classe="menu" />
 		<app:lien idaction="getallUvs" libelle="UV" classe="menu" />
 		<app:lien idaction="getallInscriptions" libelle="Inscriptions" classe="menu" />
+		<%-- affiché seulement pour l'administrateur (la balise app:lien applique la règle de metier.Droits) --%>
+		<app:lien idaction="admintableaudebord" libelle="Administration" classe="menu menu-admin" />
 	</nav>
 	<div class="compte">
 		<span><c:out value="${sessionScope.utilisateur.login}" />

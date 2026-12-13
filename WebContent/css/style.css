@@ -27,7 +27,7 @@ a.lien { color: var(--bleu); }
 .bouton:hover, a.bouton:hover { background: var(--bleu-fonce); }
 .bouton-clair, a.bouton-clair { background: #fff; color: var(--bleu); border: 1px solid var(--bord); }
 .bouton-clair:hover, a.bouton-clair:hover { background: var(--gris); }
-.bouton-danger { background: var(--rouge); }
+.bouton-danger { display: inline-block; background: var(--rouge); color: #fff; border: 0; border-radius: 6px; padding: .45rem .9rem; font: inherit; cursor: pointer; }
 .bouton-danger:hover { background: #8c1d18; }
 form.enligne { display: inline; margin: 0; }
 td.actions { white-space: nowrap; }
@@ -65,6 +65,19 @@ input[type=password] { font: inherit; padding: .45rem .6rem; border: 1px solid #
 label.case { display: flex; align-items: center; gap: .5rem; font-weight: 400; }
 header .compte { margin-left: auto; display: flex; align-items: center; gap: .75rem; }
 .etiquette.role { background: rgba(255,255,255,.18); color: #fff; margin-left: .35rem; }
+
+/* espace administrateur */
+a.menu-admin { background: rgba(255,255,255,.16); }
+.tuile-admin { border-color: var(--bleu); border-width: 2px; }
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 1rem; margin: 1.5rem 0; }
+.kpi { display: flex; flex-direction: column; gap: .3rem; background: #fff; border: 1px solid var(--bord); border-radius: 10px; padding: 1rem 1.1rem; }
+.kpi-libelle { color: #5b6773; font-size: .9rem; }
+.kpi-valeur { font-size: 1.8rem; font-weight: 700; color: var(--bleu-fonce); line-height: 1.2; font-variant-numeric: tabular-nums; }
+.kpi-detail { color: #5b6773; font-size: .85rem; }
+.jauge { height: 8px; background: #e7edf5; border-radius: 99px; overflow: hidden; }
+.jauge > span { display: block; height: 100%; background: var(--bleu); border-radius: 99px; }
+.etiquette.retard { background: #fdeceb; color: var(--rouge); }
+.tableau select, .tableau input[type=password] { padding: .25rem .4rem; font-size: .9rem; }
 
 .tuiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem; margin-top: 1.5rem; }
 .tuile { background: #fff; border: 1px solid var(--bord); border-radius: 10px; padding: 1.1rem; }
